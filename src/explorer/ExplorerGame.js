@@ -1,3 +1,4 @@
+import { advanceHeat, solarExposure } from './SolarHeat.js';
 /**
  * ExplorerGame — Master Coordinator for PJMC Space Explorer.
  *
@@ -375,14 +376,10 @@ export class ExplorerGame {
     const missionIndex = MISSIONS.findIndex(m => m.id === missionId);
     if (missionIndex < 0 || !this.progress.unlocked(missionIndex)) return;
     if (this.pauseBlocks.has('ranking')) return;
-    if (missionId !== 'free_flight' && missionId !== 'training_flight' && !this.progress.data.trainingSeen) {
-      this.afterTrainingMission = missionId;
-      this.startLaunchForMission('training_flight');
-      return;
-    }
     this.controls.closeSettingsModal();
     this.hud.hideTrainingComplete();
     this.hud.hidePauseModal();
+    this.solarHeat = 0;
     this.classicRetryCount = 0;
     this.classicDamageTaken = 0;
     this.boostEnergy = this.maxBoostEnergy;
@@ -409,6 +406,8 @@ export class ExplorerGame {
 
   startSpaceFlight(startPos, startRot) {
     this.state = GAME_STATE.FLYING;
+    this.camera.near = .12;
+    this.camera.updateProjectionMatrix();
     this.launchSeq.stop();
 
     // Position rocket
@@ -447,11 +446,11 @@ export class ExplorerGame {
     this.isFreeLooking = false;
 
     // Setup initial chase camera behind rocket (scaled proportionally to sleek rocket)
-    const offset = new THREE.Vector3(0, 0.85, -3.2).applyQuaternion(this.rocket.quaternion);
+    const offset = this.chaseOffset().applyQuaternion(this.rocket.quaternion);
     this.camera.position.copy(this.rocket.position).add(offset);
     this.camCurrentPos.copy(this.camera.position);
 
-    const lookTarget = new THREE.Vector3(0, 0.15, 3.5).applyQuaternion(this.rocket.quaternion);
+    const lookTarget = new THREE.Vector3(0, 0.15, 1.8).applyQuaternion(this.rocket.quaternion);
     this.camLookTarget.copy(this.rocket.position).add(lookTarget);
 
     const rocketUp = this.rocket.getUpVector(this.tempV2);
@@ -471,14 +470,15 @@ export class ExplorerGame {
     }
     this.missions.prepareRoute(this.rocket.position, this.rocket.getForwardVector(new THREE.Vector3()));
     this.hud.show();
+    this.hud.updateHull(100, 0);
     this.hud.updateChallengeHUD(this.challenges.view());
-    this.hud.showTip(Boolean(this.activeMission.kind) ? 'पास पहुँचकर BRAKE लगाएँ • ऊपर अपना objective देखें' : 'Joystick से दिशा बदलें • SPEED + दबाकर उड़ें • BRAKE से रुकें');
     this.setCockpitMode(false);
     if (this.warpPoints) this.warpPoints.visible = true;
   }
 
   retryMeteorChallenge() {
     if (this.state !== GAME_STATE.WRECKED || this.pauseBlocks.size) return;
+    this.solarHeat = 0;
     if (this.activeMission?.kind) {
       const checkpoint = this.challenges.restoreCheckpoint();
       if (!checkpoint) return;
@@ -489,7 +489,9 @@ export class ExplorerGame {
       this.classicRetryCount++;
       this.classicDamageTaken += this.meteors.damageTaken;
       const level = this.meteors.level;
-      this.meteors.reset(level); this.meteors.begin();
+      const resumeShower = this.meteors.phase !== 'idle';
+      this.meteors.reset(level);
+      if (resumeShower) this.meteors.begin();
       this.rocket.position.copy(recoverOutsideBodies(this.safePosition, this.planetRegistry));
       this.rocket.quaternion.copy(this.safeRotation);
       this.missions.previousRocketPos = this.rocket.position.clone();
@@ -774,6 +776,22 @@ export class ExplorerGame {
 
     if (this.state === GAME_STATE.FLYING) {
       this.updateFlightPhysics(dt);
+      const hull = this.activeMission?.kind ? this.challenges : this.meteors;
+      const exposure = this.getSolarExposure();
+      const thermal = advanceHeat(this.solarHeat, exposure, dt);
+      this.solarHeat = thermal.heat;
+      hull.damageTaken += Math.min(hull.health, thermal.damage);
+      hull.health = Math.max(0, hull.health - thermal.damage);
+      this.hud.updateHull(hull.health, thermal.heat);
+      if (thermal.damage > 0 && hull.health === 0) {
+        const reason = 'सूरज की गर्मी से hull क्षतिग्रस्त हुआ। सुरक्षित दूरी पर लौटें।';
+        if (this.activeMission?.kind) this.challenges.fail(reason);
+        this.state = GAME_STATE.WRECKED;
+        this.resetFlightMotion(); this.controls.hide();
+        this.audio.stopEngine(); this.audio.stopBoost(); this.rocket.update(0, 0);
+        this.hud.showMeteorFailure({ reason });
+        return;
+      }
       if (Boolean(this.activeMission?.kind)) {
         this.challenges.update(dt, {
           position: this.rocket.position, speed: this.flightSpeed,
@@ -815,6 +833,11 @@ export class ExplorerGame {
       }
       this.updateHUDAndNav();
     }
+  }
+
+  getSolarExposure() {
+    const center = this.sun.getWorldPosition(this.tempV2);
+    return solarExposure(this.rocket.position.distanceTo(center) - this.sun.radiusWorld, this.sun.radiusWorld);
   }
 
   updateFlightPhysics(dt) {
@@ -990,7 +1013,7 @@ export class ExplorerGame {
     }
 
     this.safeSampleTimer = (this.safeSampleTimer || 0) + dt;
-    if (!recovered && this.safeSampleTimer >= .25 && clearOfBodies(this.rocket.position, this.planetRegistry, 3)) {
+    if (!recovered && this.safeSampleTimer >= .25 && this.getSolarExposure() === 0 && clearOfBodies(this.rocket.position, this.planetRegistry, 3)) {
       this.safePosition.copy(this.rocket.position);
       this.safeRotation.copy(this.rocket.quaternion);
       this.safeSampleTimer = 0;
@@ -1001,6 +1024,13 @@ export class ExplorerGame {
 
     // 9. Modulate engine audio based directly on engine power (NOT flightSpeed)
     this.audio.playEngineThrottle(this.enginePower, this.isBoosting);
+  }
+
+  chaseOffset() {
+    // Fit both wingtips even on a tall phone. A slightly raised viewpoint
+    // shows the canopy and wing planform behind the navigation marker.
+    const back = Math.max(3.4, 2.65 / this.camera.aspect);
+    return new THREE.Vector3(.12, back * .43, -back);
   }
 
   updateCamera(dt) {
@@ -1030,7 +1060,7 @@ export class ExplorerGame {
       this.camera.quaternion.copy(this.rocket.quaternion).multiply(qFree).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
     } else {
       // Third-Person 360° Orbit Chase Camera (proportional to 0.28 sleek rocket)
-      const baseLocalOffset = new THREE.Vector3(0, 0.85, -3.2).applyQuaternion(qFree);
+      const baseLocalOffset = this.chaseOffset().applyQuaternion(qFree);
       const worldOffset = baseLocalOffset.applyQuaternion(this.rocket.quaternion);
       this.camTargetPos.copy(this.rocket.position).add(worldOffset);
 
@@ -1043,7 +1073,7 @@ export class ExplorerGame {
       // When looking straight forward: look ahead into space past rocket nose (+Z)
       // When orbiting to look around planets or backwards: camera points toward rocket center
       const freeMag = Math.min(1.0, Math.hypot(this.freeLookYaw, this.freeLookPitch) * 1.5);
-      const lookZ = THREE.MathUtils.lerp(3.5, 0.6, freeMag);
+      const lookZ = THREE.MathUtils.lerp(1.8, 0.25, freeMag);
       const localLook = new THREE.Vector3(0, 0.15, lookZ)
         .applyQuaternion(qFree)
         .applyQuaternion(this.rocket.quaternion);

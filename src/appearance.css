@@ -1,0 +1,91 @@
+/* PJMC Student appearance. The simulated sky and planetary materials keep their own colors. */
+:root {
+  color-scheme: light;
+  --surface: #e8ecf1; --raised: #f2f5f9; --ink: #3f444e; --muted: #545f70;
+  --brand: #5a7fe0; --action: #355aaf; --edge: #c9d1de;
+  --relief: inset 1px 1px 2px #fff, 2px 4px 9px #25365232;
+}
+:root[data-appearance="dark"] {
+  color-scheme: dark;
+  --surface: #172030; --raised: #222f44; --ink: #e8ecf1; --muted: #afbdd0;
+  --brand: #8ca9ff; --action: #aec4ff; --edge: #394760;
+  --relief: inset 1px 1px 1px #ffffff14, 2px 4px 10px #0005;
+}
+:root {
+  --panel: var(--surface); --glass-panel: var(--surface); --glass-border: var(--edge);
+  --glass-shadow: var(--relief); --text: var(--ink); --text-dim: var(--muted);
+  --accent: var(--action); --line: var(--edge); --line-strong: var(--brand);
+  --pjmc-white: var(--ink); --pjmc-cyan: var(--action); --pjmc-text-dim: var(--muted);
+  --pjmc-blue: var(--brand); --pjmc-panel: var(--surface); --pjmc-panel-alpha: var(--surface);
+  --pjmc-border: var(--edge); --pjmc-border-bright: var(--brand);
+}
+html :is(.hud .top-bar,.hud .body-list,.info-panel,.pjmc-modal-window,.flight-settings-panel,
+.pjmc-telemetry-bar,.pjmc-nav-pointer,.surface-controls,.loading-box,.meteor-health,
+.hud.mobile-menu-open .view-controls,.hud.mobile-menu-open .time-bar) {
+  background: var(--surface); color: var(--ink); border: 1px solid var(--edge);
+  box-shadow: var(--relief); text-shadow: none;
+}
+html :is(.info-panel,.pjmc-modal-window,.body-list) {border-radius: 22px;}
+html :is(.pjmc-modal-window,.info-panel,.body-list,.flight-settings-panel,.hud .top-bar,.pjmc-telemetry-bar,.loading-box)
+:is(h1,h2,h3,h4,p,label,span,strong,b,small,div) {color:var(--ink);text-shadow:none;}
+html :is(.pjmc-modal-window,.info-panel) :is(.info-label,.info-type,.pjmc-card-desc,.mission-status,p,small) {color:var(--muted);}
+html :is(.hud,.pjmc-modal,.info-panel,.surface-controls) :is(button,select,input),
+html .pjmc-hud-pause-btn, html .pjmc-controls-root .pjmc-action-btn {
+  background:var(--raised); color:var(--ink); border:1px solid var(--edge);
+  border-radius:12px; box-shadow:var(--relief); text-shadow:none;
+}
+html :is(.hud,.pjmc-modal,.info-panel) :is(button.active,button[aria-selected="true"],.pjmc-btn-primary,.explore-btn,.mobile-explore-btn),
+html .pjmc-modal .pjmc-mission-card.active-card {
+  color:var(--action); background:var(--raised); border:2px solid var(--brand); box-shadow:var(--relief);
+}
+html :is(.pjmc-modal-window .pjmc-mission-card,.mission-brief,.mission-tabs,.pjmc-pause-option,.flight-setting-item,.info-panel .info-action-btn) {
+  background:var(--surface);box-shadow:var(--relief);border-color:var(--edge);
+}
+html .info-name,html .info-panel .info-action-btn,html .hud .body-item.active {color:var(--action);}
+html .hud .appearance-select {padding:6px;max-width:120px;}
+html .hud .appearance-select option {background:var(--surface);color:var(--ink);}
+html .info-panel {max-height: min(65dvh, 520px);overflow-y:auto;overscroll-behavior:contain;}
+html .pjmc-controls-root .pjmc-joystick-base {background:var(--surface);border-color:var(--edge);box-shadow:var(--relief);}
+html .pjmc-controls-root .pjmc-joystick-knob {background:radial-gradient(circle at 35% 25%, #c8d7ff, #5a7fe0 65%, #395bb2);border-color:var(--brand);box-shadow:0 3px 8px #101c3444;}
+html .pjmc-controls-root :is(.pjmc-joy-dir,.pjmc-action-btn span) {color:var(--action);text-shadow:none;}
+html .pjmc-controls-root .brake-btn span {color:#ae4958;}
+html .pjmc-telemetry-bar {font-family:system-ui,sans-serif;}
+.flight-condition {display:flex;flex-wrap:wrap;align-items:center;gap:.5em;font:650 12px system-ui;font-variant-numeric:tabular-nums;}
+html .flight-condition .heat-value {color:#ad4b18;}
+html[data-appearance="dark"] .flight-condition .heat-value {color:#ffc384;}
+.heat-value.overheat {font-weight:900;text-decoration:underline;}
+/* Only mission instruments and actions remain during flight. */
+html .challenge-panel {background:none;border:0;box-shadow:none;backdrop-filter:none;pointer-events:none;color:white;width:min(240px, 55vw);padding:0;}
+.challenge-panel :is(button,.challenge-sample,.challenge-relay) {pointer-events:auto;}
+html .challenge-panel :is(.challenge-title,.challenge-instruction,.challenge-skip,.challenge-docking,.challenge-eyebrow > span:first-child),
+html .pjmc-portrait-hint {display:none!important;}
+.challenge-clock:empty {display:none;}
+html .challenge-panel .challenge-meter {max-width:125px;}
+html .challenge-panel :is(.challenge-sample,.challenge-relay) {background:#172030ed;border-radius:12px;padding:8px;}
+html .challenge-panel :is(.challenge-relay,.challenge-sample) button {background:#283a58;color:white;}
+body:has([data-practice="1"]) .pjmc-joystick-base,
+body:has([data-practice="2"]) .accelerate-btn,
+body:has([data-practice="3"]) .brake-btn {outline:3px solid var(--brand);outline-offset:3px;}
+html .surface-controls {position:fixed;z-index:50;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:10px;padding:9px 12px;border-radius:18px;
+  width:max-content;max-width:calc(100% - 16px);font:600 13px system-ui;}
+.surface-controls button {min-height:44px;padding:6px 10px;cursor:pointer;}
+@media(max-width:600px) {
+  html .pjmc-telemetry-bar {justify-content:space-between;gap:5px;}
+  .flight-condition {font-size:11px;max-width:75px;}
+}
+html .pjmc-telemetry-bar .gold-label {color:var(--action)!important;}
+html .pjmc-nav-pointer {background:transparent;border:0;box-shadow:none;backdrop-filter:none;}
+html .hud .time-bar :is(.hud-btn,.sim-date-wrap) {color:var(--ink);}
+html .pjmc-knob-core {background:var(--brand);box-shadow:none;}
+html .pjmc-knob-pip {background:var(--raised);box-shadow:none;}
+/* Status messages stay at the edge of the field of view. */
+html .pjmc-explorer-ui .student-flight-tip {
+  top: auto;bottom: max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  max-width: min(260px,40vw);padding:4px 8px;background:var(--surface);
+  color:var(--ink);font:11px/1.3 system-ui;pointer-events:none;
+}
+html .pjmc-explorer-ui .student-flight-tip:empty {display:none;}
+@media(min-width:761px) {
+  html .hud .time-bar {background:var(--surface);border-color:var(--edge);color:var(--ink);box-shadow:var(--relief);}
+}

@@ -8,6 +8,12 @@ export function isTrustedDashboardEvent(event, host = window) {
     event.source === host.parent && event.data?.nonce === dashboardNonce);
 }
 
+export function notifyDashboardTheme(appearance, host = window) {
+  if (dashboardNonce && host.parent !== host) {
+    host.parent.postMessage({ type: 'pjmc:appearance', appearance, nonce: dashboardNonce }, DASHBOARD_ORIGIN);
+  }
+}
+
 export function announceFlightReady(host = window) {
   if (dashboardNonce && host.parent !== host) host.parent.postMessage({ type: 'pjmc:flight-ready', nonce: dashboardNonce }, DASHBOARD_ORIGIN);
 }

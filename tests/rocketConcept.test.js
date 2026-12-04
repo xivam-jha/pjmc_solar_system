@@ -6,8 +6,8 @@ import {Rocket} from '../src/explorer/Rocket.js';
 test('concept spacecraft retains flight, camera and throttle contracts with bounded geometry',()=>{
  const rocket=new Rocket();
  assert.equal(rocket.model.getObjectByName('Smoked blue glass canopy').material.transparent,true);
- assert.ok(rocket.model.getObjectByName('Gold stabilizer cap'));
- assert.ok(rocket.model.getObjectByName('Brushed gold exhaust rim -1'));
+ assert.ok(rocket.model.getObjectByName('Blue stabilizer cap'));
+ assert.ok(rocket.model.getObjectByName('Blue exhaust rim -1'));
  const box=new THREE.Box3();let triangles=0;
  rocket.root.updateMatrixWorld(true);
  rocket.model.traverse(o=>{if(o.isMesh){
@@ -41,7 +41,7 @@ test('rear hull blocks background sightlines and hull stays lit without engine p
  rocket.update(.016,0);
  assert.equal(rocket.engineLight.visible,false);
  assert.ok(rocket.paintMaterial.emissiveIntensity>=.4);
- assert.ok(rocket.model.getObjectByName('Brushed gold exhaust rim 1').material.emissiveIntensity>0);
+ assert.ok(rocket.model.getObjectByName('Blue exhaust rim 1').material.emissiveIntensity>0);
  rocket.setPaint('#f4b942');assert.equal(rocket.paintMaterial.emissive.getHexString(),'f4b942');
  rocket.dispose();
 });

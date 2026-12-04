@@ -1,3 +1,4 @@
+import { appearanceSelect } from './appearance.js';
 /**
  * Responsive HUD with body search, English/Hindi labels, and PJMC Student Branding.
  */
@@ -149,7 +150,8 @@ export function createHUD(app, bodyList) {
 
   const exploreBtn = button('🚀 EXPLORE SPACE', 'explore-btn', () => app.onStartExplore?.());
 
-  viewControls.append(scaleGroup, orbitsBtn, labelsBtn, freeBtn, resetBtn, qualityBtn, aboutBtn, langBtn, exploreBtn);
+  const appearance = appearanceSelect();
+  viewControls.append(scaleGroup, orbitsBtn, labelsBtn, freeBtn, resetBtn, qualityBtn, aboutBtn, langBtn, appearance, exploreBtn);
   top.append(title, viewControls, menuBtn);
   hud.append(top);
   const mobileExploreBtn = button('🚀 EXPLORE SPACE', 'mobile-explore-btn', () => {
@@ -168,7 +170,7 @@ export function createHUD(app, bodyList) {
   const list = el('div', 'body-list-items');
   const itemButtons = new Map();
   for (const body of bodyList) {
-    const item = button(body.name, `body-item ${body.isMoon ? 'moon-item' : ''}`, () => app.onSelectBody(body.id));
+    const item = button(body.name, `body-item ${body.isMoon ? 'moon-item' : ''}`, () => { setMobileMenu(false); app.onSelectBody(body.id); });
     item.dataset.name = body.name.toLowerCase();
     item.dataset.id = body.id;
     itemButtons.set(body.id, item);
@@ -250,6 +252,9 @@ export function createHUD(app, bodyList) {
     labelsBtn.textContent = translate('LABELS', lang);
     freeBtn.textContent = translate('FREE CAM', lang);
     resetBtn.textContent = translate('RESET VIEW', lang);
+    appearance.setAttribute('aria-label', lang === 'hi' ? 'ऐप की थीम' : 'App appearance');
+    const themeNames = lang === 'hi' ? ['सिस्टम डिफ़ॉल्ट', 'लाइट', 'डार्क'] : ['System default', 'Light', 'Dark'];
+    Array.from(appearance.options).forEach((option, i) => { option.text = themeNames[i]; });
     aboutBtn.textContent = translate('ℹ️ ABOUT', lang);
     exploreBtn.textContent = translate('🚀 EXPLORE SPACE', lang);
     mobileExploreBtn.textContent = translate('🚀 EXPLORE SPACE', lang);

@@ -17,7 +17,7 @@ The compact glass chooser has four sequential Gold missions, six independent cha
 - Swept barriers prevent flying through solid stations, satellites, relays and marked rocks. Slow contact stops the jet; high-speed impacts damage it. The previous safe launch and planet recovery behavior remains.
 - Arenas are above the orbital plane. Lunar Transfer is an overhead station challenge, not a simulated Moon landing. Distances, visible laser paths and timing are educational game abstractions.
 - Up to nine moving rocks share irregular geometry. Hits grant 1.8 seconds of grace. Successful objectives save a position, orientation, completed targets and cargo checkpoint. Retry clears motion and adds three seconds of protection. Partial work resumes from the last completed objective.
-- Settings, leaderboard, browser blur and hidden tabs pause an active flight. Closing an overlay leaves the game paused until Resume or Esc. Esc also closes a nested settings/diary view first. Mission instructions stay visible on small landscape layouts.
+- Settings, leaderboard, browser blur and hidden tabs pause an active flight. Closing an overlay leaves the game paused until Resume or Esc. Esc also closes a nested settings/diary view first. Mission briefings appear before launch. During flight, compact instruments and contextual sample and relay actions stay available.
 - Models and materials are shared within each arena and disposed on exit; no additional model or texture downloads are required.
 
 ## Rewards and records

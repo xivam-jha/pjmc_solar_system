@@ -1,5 +1,5 @@
 /**
- * PJMC concept spacecraft: pearl ceramic hull, brushed-gold trim, graphite
+ * PJMC concept spacecraft: pearl ceramic hull, cornflower-blue trim, graphite
  * engine nacelles, smoked-blue canopy and restrained cyan twin exhausts.
  * Procedural geometry keeps the existing +Z flight and camera contracts.
  */
@@ -11,16 +11,20 @@ import * as THREE from 'three';
 /* ------------------------------------------------------------------ */
 
 const FLAME_VERTEX = /* glsl */ `
+  #include <common>
+  #include <logdepthbuf_pars_vertex>
   varying vec2 vUv;
   varying vec3 vNormal;
   void main() {
     vUv = uv;
     vNormal = normalize(normalMatrix * normal);
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    #include <logdepthbuf_vertex>
   }
 `;
 
 const FLAME_FRAGMENT = /* glsl */ `
+  #include <logdepthbuf_pars_fragment>
   uniform float uTime;
   uniform float uPower;
   uniform float uThrottle;
@@ -30,6 +34,7 @@ const FLAME_FRAGMENT = /* glsl */ `
   varying vec3 vNormal;
 
   void main() {
+    #include <logdepthbuf_fragment>
     float power = max(uPower, uThrottle);
     float boost = uBoost;
     float totalPwr = clamp(power + boost * 1.5, 0.0, 2.5);
@@ -147,11 +152,11 @@ export class Rocket {
   }
 
   setPaint(color) {
-    this.accentMaterial.color.set(0xf2c76e); this.accentMaterial.emissive.set(0xc18b36);
-    this.engineMaterial.color.set(0x53dce8);
+    this.accentMaterial.color.set(0x5a7fe0); this.accentMaterial.emissive.set(0x5a7fe0);
+    this.engineMaterial.color.set(0x93baff);
     this.paintMaterial.color.set(color);
     this.paintMaterial.emissive.set(color);
-    const tint = color === '#ecf2f8' ? '#00d4ff' : color;
+    const tint = color === '#e8ecf1' ? '#93baff' : color;
     this.engineLight.color.set(tint);
     this.flameMaterial.uniforms.uTint.value.set(tint);
   }
@@ -165,12 +170,12 @@ export class Rocket {
   }
 
   #buildMesh() {
-    const pearl = new THREE.MeshPhysicalMaterial({color:0xf5f8fc,metalness:.16,roughness:.38,clearcoat:.45,clearcoatRoughness:.25,emissive:0xecf2f8,emissiveIntensity:.42});
-    const gold = new THREE.MeshStandardMaterial({color:0xf2c76e,metalness:.48,roughness:.36,emissive:0xc18b36,emissiveIntensity:.32});
+    const pearl = new THREE.MeshPhysicalMaterial({color:0xe8ecf1,metalness:.16,roughness:.38,clearcoat:.45,clearcoatRoughness:.25,emissive:0xe8ecf1,emissiveIntensity:.42});
+    const trim = new THREE.MeshStandardMaterial({color:0x5a7fe0,metalness:.48,roughness:.36,emissive:0x5a7fe0,emissiveIntensity:.32});
     const graphite = new THREE.MeshStandardMaterial({color:0x455365,metalness:.3,roughness:.46,emissive:0x34485d,emissiveIntensity:.3});
-    const glass = new THREE.MeshPhysicalMaterial({color:0x326986,metalness:.15,roughness:.12,clearcoat:1,transparent:true,opacity:.72,depthWrite:false});
-    const cyan = new THREE.MeshBasicMaterial({color:0x53dce8,toneMapped:false});
-    this.paintMaterial = pearl; this.accentMaterial = gold; this.engineMaterial = cyan;
+    const glass = new THREE.MeshPhysicalMaterial({color:0x172030,metalness:.15,roughness:.12,clearcoat:1,transparent:true,opacity:.72,depthWrite:false});
+    const cyan = new THREE.MeshBasicMaterial({color:0x93baff,toneMapped:false});
+    this.paintMaterial = pearl; this.accentMaterial = trim; this.engineMaterial = cyan;
     const add = (name,geometry,material,x=0,y=0,z=0) => {
       const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.position.set(x,y,z);this.model.add(mesh);return mesh;
     };
@@ -185,7 +190,7 @@ export class Rocket {
     rearCap.scale.y=.78;rearCap.rotation.y=Math.PI;
     const noseGeo=new THREE.LatheGeometry([[2.65,.46],[2.95,.29],[3.2,.08],[3.26,0]].map(([z,r])=>new THREE.Vector2(r,z)),32);
     noseGeo.rotateX(Math.PI/2);noseGeo.scale(1,.79,1);add('Graphite nose cap',noseGeo,graphite);
-    const band=add('Gold nose collar',new THREE.TorusGeometry(.46,.055,8,40),gold,0,0,2.66);band.scale.y=.79;
+    const band=add('Blue nose collar',new THREE.TorusGeometry(.46,.055,8,40),trim,0,0,2.66);band.scale.y=.79;
     // Cockpit rim and a curved smoked-glass dome with visible seat backs.
     const rimGeo=new THREE.SphereGeometry(1,28,14,0,Math.PI*2,0,Math.PI/2);rimGeo.scale(.65,.17,1.16);
     add('Cockpit graphite frame',rimGeo,graphite,0,.59,1.04);
@@ -194,31 +199,56 @@ export class Rocket {
     for(const x of [-.22,.22]) {
       const seat=add('Cockpit seat',new THREE.BoxGeometry(.27,.43,.24),graphite,x,.88,.83);seat.rotation.x=-.14;
     }
-    const canopyGeo=new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI/2);canopyGeo.scale(.62,.64,1.11);
+    const canopyGeo=new THREE.SphereGeometry(1,32,16,0,Math.PI*2,0,Math.PI/2);canopyGeo.scale(.62,.47,1.28);
     add('Smoked blue glass canopy',canopyGeo,glass,0,.67,1.04);
     const spine=add('Graphite dorsal spine',new THREE.SphereGeometry(1,20,12),graphite,0,.67,-.84);spine.scale.set(.34,.22,1.05);
     // Mirrored swept wings. Geometry stays in the same +Z forward coordinates.
-    const panel=(name,points,material,depth=.10)=>{
-      const shape=new THREE.Shape();points.forEach(([x,z],i)=>i?shape.lineTo(x,z):shape.moveTo(x,z));shape.closePath();
-      const geo=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.035,bevelThickness:.025});geo.rotateX(Math.PI/2);
-      return add(name,geo,material,0,-.10,0);
-    };
-    for(const side of [-1,1]) {
-      const points=[[.72,.42],[3.12,-1.13],[3.32,-1.74],[2.95,-2.04],[.76,-1.77]].map(([x,z])=>[side*x,z]);
-      panel('Swept pearl wing '+side,points,pearl,.13);
-      panel('Gold wing edge '+side,[[2.88,-1.03],[3.13,-1.18],[3.28,-1.72],[2.96,-1.98],[2.85,-1.85],[3.06,-1.64]].map(([x,z])=>[side*x,z]),gold,.14);
-      panel('Graphite wing root '+side,[[.72,.17],[1.35,-.28],[1.62,-1.9],[.76,-1.77]].map(([x,z])=>[side*x,z]),graphite,.15);
-      const lamp=add('Cyan wingtip marker '+side,new THREE.BoxGeometry(.38,.045,.10),cyan,side*3.0,-.05,-1.75);lamp.rotation.y=side*-.35;
-      // Slender gold side stripe below the branding.
+    // Each span station is a closed airfoil ring. Material groups share its
+    // boundaries, so paint and wing can never compete in the depth buffer.
+    for (const side of [-1, 1]) {
+      const stations = [
+        // span, leading edge, trailing edge, thickness, dihedral
+        [.59, .95, -1.84, .18, -.12], [1.02, .60, -1.87, .16, -.11],
+        [2.46, -.68, -2.08, .09, -.04], [2.78, -.92, -2.02, .075, .00],
+        [3.26, -1.35, -1.80, .046, .09], [3.34, -1.50, -1.74, .03, .16],
+      ];
+      const vertices = [], indices = [];
+      const wing = new THREE.BufferGeometry();
+      for (const [span, front, rear, thickness, height] of stations) {
+        for (const [z, y] of [[front, 0], [front * .64 + rear * .36, thickness], [rear, 0], [front * .64 + rear * .36, -thickness * .6]]) {
+          vertices.push(side * span, height + y, z);
+        }
+      }
+      function face(a, b, c, d) {
+        if (side > 0) indices.push(a, b, c, a, c, d);
+        else indices.push(a, c, b, a, d, c);
+      }
+      const materials = [pearl, graphite, trim];
+      const bands = [1, 0, 2, 0, 2];
+      for (let span = 0; span < bands.length; span++) {
+        wing.addGroup(indices.length, 24, bands[span]);
+        for (let j = 0; j < 4; j++) {
+          const a = span * 4 + j, b = span * 4 + (j + 1) % 4;
+          face(a, a + 4, b + 4, b);
+        }
+      }
+      wing.addGroup(indices.length, 12, 2);
+      face(0, 1, 2, 3);
+      face(23, 22, 21, 20);
+      wing.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      wing.setIndex(indices);
+      wing.computeVertexNormals();
+      add('Swept pearl wing ' + side, wing, materials);
+      // Slender blue side stripe below the branding.
       const stripePoints=[];
       for(let i=0;i<=10;i++) {
         const z=-1.7+i*.37,y=-.39+i*.015;
         let r=1;for(let k=1;k<profile.length;k++)if(z<=profile[k][0]){const [a,ra]=profile[k-1],[b,rb]=profile[k];r=ra+(rb-ra)*(z-a)/(b-a);break;}
         stripePoints.push(new THREE.Vector3(side*(Math.sqrt(Math.max(.01,r*r-(y/.78)**2))+.012),y,z));
       }
-      add('Gold hull accent '+side,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stripePoints),20,.026,5,false),gold);
+      add('Blue hull accent '+side,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(stripePoints),20,.026,5,false),trim);
     }
-    // One swept vertical tail with a gold cap, as in the approved concept.
+    // One swept vertical tail with a blue cap.
     const tailShape=new THREE.Shape();tailShape.moveTo(-2.4,.55);tailShape.lineTo(-2.55,1.95);tailShape.lineTo(-1.85,1.9);tailShape.lineTo(-.65,.65);tailShape.closePath();
     const tailGeo=new THREE.ExtrudeGeometry(tailShape,{depth:.13,bevelEnabled:true,bevelSize:.025,bevelThickness:.025,bevelSegments:1});
     tailGeo.rotateY(-Math.PI/2);add('Swept vertical stabilizer',tailGeo,pearl,.065,0,0);
@@ -226,17 +256,22 @@ export class Rocket {
     const insetGeo=new THREE.ShapeGeometry(insetShape);insetGeo.rotateY(-Math.PI/2);
     const insetMat=graphite.clone();insetMat.side=THREE.DoubleSide;
     add('Graphite tail inset right',insetGeo,insetMat,.10,0,0);add('Graphite tail inset left',insetGeo,insetMat,-.10,0,0);
-    const tailCap=add('Gold stabilizer cap',new THREE.BoxGeometry(.17,.09,.72),gold,0,1.94,-2.19);tailCap.rotation.x=.06;
+    const tailCap=add('Blue stabilizer cap',new THREE.BoxGeometry(.17,.09,.72),trim,0,1.94,-2.19);tailCap.rotation.x=.06;
     // Separate engine nacelles and concentric nozzles; no white glow plates.
     for(const side of [-1,1]) {
       const x=side*.69;
-      const podGeo=new THREE.CylinderGeometry(.48,.57,1.63,28);podGeo.rotateX(Math.PI/2);
+      const podGeo = new THREE.LatheGeometry([
+        new THREE.Vector2(.46, -.80), new THREE.Vector2(.53, -.65),
+        new THREE.Vector2(.50, .12), new THREE.Vector2(.39, .62), new THREE.Vector2(.12, .98),
+        new THREE.Vector2(0, 1.02),
+      ], 32);
+      podGeo.rotateX(Math.PI/2);
       add('Graphite engine nacelle '+side,podGeo,graphite,x,-.22,-2.32);
-      add('Brushed gold exhaust rim '+side,new THREE.TorusGeometry(.50,.085,10,32),gold,x,-.22,-3.13);
+      add('Blue exhaust rim '+side,new THREE.TorusGeometry(.475,.045,10,32),trim,x,-.22,-3.13);
       add('Dark exhaust well '+side,new THREE.CircleGeometry(.46,28),graphite,x,-.22,-3.14).rotation.y=Math.PI;
       add('Cyan exhaust ring '+side,new THREE.TorusGeometry(.35,.035,8,28),cyan,x,-.22,-3.16);
-      add('Cyan exhaust core '+side,new THREE.CircleGeometry(.25,24),cyan,x,-.22,-3.17).rotation.y=Math.PI;
-      for(let i=0;i<3;i++) add('Engine vent '+side+' '+i,new THREE.BoxGeometry(.40,.025,.055),gold,x,.27,-2.1-i*.18);
+      add('Cyan exhaust core '+side,new THREE.CircleGeometry(.19,24),cyan,x,-.22,-3.17).rotation.y=Math.PI;
+      for(let i=0;i<3;i++) add('Engine vent '+side+' '+i,new THREE.BoxGeometry(.40,.025,.055),trim,x,.27,-2.1-i*.18);
     }
     // Large clean PJMC lettering conforms to both hull sides.
     const texture = createCleanBrandTexture();

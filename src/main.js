@@ -29,7 +29,9 @@ import { AboutModal } from './ui/aboutModal.js';
 import { ExplorerGame } from './explorer/ExplorerGame.js';
 import { adaptiveQuality } from './renderer/AdaptiveQuality.js';
 import { planetTextureManager } from './textures/PlanetTextureManager.js';
+import { MarsSurface } from './objects/MarsSurface.js';
 import './styles.css';
+import './appearance.css';
 
 /* ------------------------------------------------------------------ */
 /* Scale system                                                        */
@@ -243,6 +245,19 @@ async function init() {
 
   /* ---------- focus / follow state ---------- */
   let followed = null;
+  let surface = null;
+  function enterMarsSurface() {
+    if (surface || followed?.id !== 'mars' || explorerModeActive) return;
+    if (activeCamTween) activeCamTween.done = true;
+    focusTweenActive = false;
+    controls.enabled = false;
+    hud.setVisible(false); labels.setEnabled(false); infoPanel.hide();
+    surface = new MarsSurface(renderer.domElement, () => {
+      surface.dispose(); surface = null; pointerDown = false;
+      hud.setVisible(true); labels.setEnabled(labelsEnabled);
+      resetView();
+    }, infoPanel.lang === 'hi');
+  }
   let focusTweenActive = false;
   let activeCamTween = null; // only one camera tween may run at a time
   const lastFollowPos = new THREE.Vector3();
@@ -350,7 +365,9 @@ async function init() {
     camera.position.add(delta);
     controls.target.copy(bodyPos);
     lastFollowPos.copy(bodyPos);
-    controls.minDistance = Math.max(followed.body.radiusWorld * 1.5, 1e-8);
+    const mars = followed.id === 'mars';
+    controls.minDistance = Math.max(followed.body.radiusWorld * (mars ? 1.06 : 1.5), 1e-8);
+    if (mars && camera.position.distanceTo(bodyPos) <= followed.body.radiusWorld * 1.12) enterMarsSurface();
   }
 
   /* ---------- scale mode toggle ---------- */
@@ -391,7 +408,7 @@ async function init() {
     () => releaseFocus(),
     (radarMode) => {
       if (venusPlanet) venusPlanet.setVenusRadarMode(radarMode);
-    }
+    }, enterMarsSurface
   );
   const aboutModal = new AboutModal();
   const hud = createHUD(
@@ -483,19 +500,21 @@ async function init() {
   /* ---------- picking ---------- */
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
-  let downX = 0;
-  let downY = 0;
-  let pointerDown = false;
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerDown = true;
-    downX = e.clientX;
-    downY = e.clientY;
+  let downX = 0, downY = 0, pointerDown = false;
+  const contacts = new Set();
+  const canvas = renderer.domElement;
+  canvas.addEventListener('pointerdown', e => {
+    contacts.add(e.pointerId);
+    pointerDown = contacts.size === 1 && !surface;
+    downX = e.clientX; downY = e.clientY;
   });
-  renderer.domElement.addEventListener('pointerup', (e) => {
-    if (!pointerDown) return;
+  canvas.addEventListener('pointercancel', e => { contacts.delete(e.pointerId); pointerDown = false; });
+  canvas.addEventListener('pointerup', e => {
+    contacts.delete(e.pointerId);
+    const tap = pointerDown && !contacts.size;
     pointerDown = false;
-    if (explorerGame && explorerGame.state !== 'INACTIVE') return;
-    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return; // drag, not click
+    if (!tap || surface || (explorerGame && explorerGame.state !== 'INACTIVE')) return;
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
     pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
     const hits = raycaster.intersectObjects(pickMeshes, false);
@@ -531,6 +550,7 @@ async function init() {
     timer.update();
     const dt = Math.min(timer.getDelta(), 0.1);
 
+    if (surface) { surface.render(renderer, dt); return; }
     adaptiveQuality.update(dt);
     updateTweens(dt);
     if (playing && !explorerModeActive) {

@@ -19,7 +19,7 @@ test('six distinct liveries unlock by their own challenge and preserve opaque je
     assert.equal(rocket.paintMaterial.transparent, false); assert.equal(rocket.paintMaterial.depthWrite, true);
   }
   assert.equal(schemes.size, 6); assert.equal(profile.stars, 18);
-  rocket.setPaint('#ecf2f8'); assert.equal(rocket.accentMaterial.color.getHexString(), 'f2c76e'); rocket.dispose();
+  rocket.setPaint('#e8ecf1'); assert.equal(rocket.accentMaterial.color.getHexString(), '5a7fe0'); rocket.dispose();
 });
 
 test('medals and personal best persist but checkpoint retries cannot replace a best time', () => {

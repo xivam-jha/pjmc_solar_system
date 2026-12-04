@@ -1,0 +1,12 @@
+// Game-space altitude above the photosphere. The outer zone gives the pilot
+// time to turn around before hull damage starts.
+export function solarExposure(altitude, radius) {
+  return Math.max(0, Math.min(1, 1 - altitude / Math.max(8, radius * .9)));
+}
+
+export function advanceHeat(heat, exposure, dt) {
+  if (exposure <= 0) return { heat: Math.max(0, heat - 27 * dt), damage: 0 };
+  const rate = 6 + 25 * exposure;
+  const hotSeconds = Math.max(0, dt - (100 - heat) / rate);
+  return { heat: Math.min(100, heat + rate * dt), damage: hotSeconds * (4 + 8 * exposure) };
+}

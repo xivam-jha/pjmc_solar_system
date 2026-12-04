@@ -16,8 +16,9 @@ function el(tag, className, text) {
 }
 
 export class InfoPanel {
-  constructor(onClose, onToggleVenusRadar = null) {
+  constructor(onClose, onToggleVenusRadar = null, onLandMars = null) {
     this.panel = el('div', 'info-panel hidden');
+    this.onLandMars = onLandMars;
     this.onToggleVenusRadar = onToggleVenusRadar;
     this.venusRadarActive = false;
 
@@ -75,6 +76,11 @@ export class InfoPanel {
     }
 
     this.actionArea.replaceChildren();
+    if (data.id === 'mars' && this.onLandMars) {
+      const land = el('button', 'info-action-btn', this.lang === 'hi' ? 'मंगल की सतह देखें' : 'Explore Mars surface');
+      land.type = 'button'; land.onclick = this.onLandMars;
+      this.actionArea.append(land);
+    }
     if (data.id === 'venus' && this.onToggleVenusRadar) {
       const radarBtn = el('button', `info-action-btn ${this.venusRadarActive ? 'active' : ''}`);
       radarBtn.textContent = this.venusRadarActive 
