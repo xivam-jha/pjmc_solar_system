@@ -1,3 +1,4 @@
+import { RepairDrone } from './RepairDrone.js';
 import { advanceHeat, solarExposure } from './SolarHeat.js';
 /**
  * ExplorerGame — Master Coordinator for PJMC Space Explorer.
@@ -81,6 +82,7 @@ export class ExplorerGame {
     this.safeRotation = new THREE.Quaternion();
     this.savedCameraUp = new THREE.Vector3();
     this.audio = new AudioSystem();
+    this.drone = new RepairDrone(scene);
     this.rocket = new Rocket();
     this.scene.add(this.rocket.group);
     this.rocket.setVisible(false);
@@ -354,6 +356,8 @@ export class ExplorerGame {
   openMenu() {
     this.audio.init(); // User gesture unlocks audio context
     if (this.state !== GAME_STATE.INACTIVE) {
+      this.drone.recall();
+      this.hud.updateDrone(this.drone, this.camera);
       this.state = GAME_STATE.MENU;
       this.controls.hide();
       this.audio.stopEngine(); this.audio.stopBoost();
@@ -381,6 +385,7 @@ export class ExplorerGame {
     this.hud.hideTrainingComplete();
     this.hud.hidePauseModal();
     this.solarHeat = 0;
+    this.drone.reset();
     this.classicRetryCount = 0;
     this.classicDamageTaken = 0;
     this.boostEnergy = this.maxBoostEnergy;
@@ -472,6 +477,7 @@ export class ExplorerGame {
     this.missions.prepareRoute(this.rocket.position, this.rocket.getForwardVector(new THREE.Vector3()));
     this.hud.show();
     this.hud.updateHull(100, 0);
+    this.hud.updateDrone(this.drone, this.camera);
     this.hud.updateChallengeHUD(this.challenges.view());
     this.setCockpitMode(false);
     if (this.warpPoints) this.warpPoints.visible = true;
@@ -591,6 +597,7 @@ export class ExplorerGame {
   exitToSolarSystem() {
     this.state = GAME_STATE.INACTIVE;
     this.afterTrainingMission = null;
+    this.drone.recall();
     this.meteors.reset();
     this.challenges.clear();
     this.hud.updateChallengeHUD({ visible: false });
@@ -783,8 +790,8 @@ export class ExplorerGame {
       this.solarHeat = thermal.heat;
       hull.damageTaken += Math.min(hull.health, thermal.damage);
       hull.health = Math.max(0, hull.health - thermal.damage);
-      this.hud.updateHull(hull.health, thermal.heat);
       if (thermal.damage > 0 && hull.health === 0) {
+        this.hud.updateHull(0, thermal.heat);
         const reason = 'सूरज की गर्मी से hull क्षतिग्रस्त हुआ। सुरक्षित दूरी पर लौटें।';
         if (this.activeMission?.kind) this.challenges.fail(reason);
         this.state = GAME_STATE.WRECKED;
@@ -801,6 +808,7 @@ export class ExplorerGame {
         });
         this.hud.updateChallengeHUD(this.challenges.view());
         if (this.challenges.phase === 'failed') {
+          this.hud.updateHull(hull.health, this.solarHeat);
           this.state = GAME_STATE.WRECKED;
           this.flightSpeed = 0; this.velocity.set(0, 0, 0); this.requestedThrottle = 0;
           this.controls.hide(); this.controls.disable(); this.audio.stopEngine(); this.audio.stopBoost();
@@ -813,7 +821,7 @@ export class ExplorerGame {
           return;
         }
         this.updateCamera(dt);
-        this.updateHUDAndNav();
+        this.updateHUDAndNav(dt, hull, exposure);
         return;
       }
       this.missions.update(dt, this.rocket.position);
@@ -823,6 +831,7 @@ export class ExplorerGame {
       this.meteors.update(dt,this.rocket.position,this.rocket.getForwardVector(new THREE.Vector3()));
       this.hud.updateMeteorHUD(this.meteors,this.camera);
       if (this.meteors.phase === 'dead') {
+        this.hud.updateHull(0, this.solarHeat);
         this.state=GAME_STATE.WRECKED;this.flightSpeed=0;this.velocity.set(0,0,0);this.requestedThrottle=0;
         this.controls.hide();this.controls.disable();this.audio.stopEngine();this.audio.stopBoost();this.rocket.update(0,0);
         this.hud.showMeteorFailure();return;
@@ -832,7 +841,7 @@ export class ExplorerGame {
       if (this.meteors.impactTime > 0 && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
         this.camera.position.x += Math.sin(this.meteors.impactTime*60)*.025;
       }
-      this.updateHUDAndNav();
+      this.updateHUDAndNav(dt, hull, exposure);
     }
   }
 
@@ -1098,7 +1107,11 @@ export class ExplorerGame {
     }
   }
 
-  updateHUDAndNav() {
+  updateHUDAndNav(dt, hull, exposure) {
+    this.drone.update(dt, this.rocket, this.controls.getInput(), this.flightSpeed, hull,
+      exposure === 0 && this.solarHeat <= 20);
+    this.hud.updateHull(hull.health, this.solarHeat);
+    this.hud.updateDrone(this.drone, this.camera);
     const rocketPos = this.rocket.position;
 
     // Find target planet position & distance
@@ -1164,6 +1177,7 @@ export class ExplorerGame {
     this.audio.dispose();
     this.controls.destroy();
     this.missions.dispose();
+    this.drone.dispose();
     this.meteors.dispose();
     this.challenges.dispose();
     this.hud.destroy();

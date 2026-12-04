@@ -89,3 +89,10 @@ html .pjmc-explorer-ui .student-flight-tip:empty {display:none;}
 @media(min-width:761px) {
   html .hud .time-bar {background:var(--surface);border-color:var(--edge);color:var(--ink);box-shadow:var(--relief);}
 }
+.repair-drone-marker {
+  position:absolute; z-index:2; pointer-events:none; white-space:nowrap;
+  transform:translate(-50%,calc(-100% - 16px)); border-radius:12px;
+  padding:3px 8px; background:var(--surface); color:var(--action);
+  border:1px solid var(--brand); font:600 11px system-ui; font-variant-numeric:tabular-nums;
+}
+.repair-drone-marker[hidden], .drone-reserve[hidden] {display:none;}

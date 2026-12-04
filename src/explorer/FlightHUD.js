@@ -11,6 +11,7 @@
  * - Mobile portrait orientation advisor
  */
 
+import { Vector3 } from 'three';
 import { LESSONS } from './StudentProgress.js';
 import { FLIGHT_SKINS } from './FlightRewards.js';
 import { MISSIONS } from './Missions.js';
@@ -33,6 +34,11 @@ export class FlightHUD {
     this.screenPos = { x: 0, y: 0, visible: false, angle: 0, distance: 0 };
 
     this.buildTelemetryHUD();
+    this.dronePoint = new Vector3();
+    this.droneMarker = document.createElement('div');
+    this.droneMarker.className = 'repair-drone-marker';
+    this.droneMarker.hidden = true;
+    this.root.append(this.droneMarker);
     this.buildCockpitOverlay();
     this.buildNavArrow();
     this.buildMissionModal();
@@ -160,6 +166,27 @@ export class FlightHUD {
     }
   }
 
+  updateDrone(drone, camera) {
+    const reserve = Math.max(0, Math.ceil(drone.charge - 1e-8));
+    const battery = '🔧 ' + reserve;
+    const label = battery + (drone.beam.visible ? ' · ♥ +' : ' · BRAKE');
+    let inView = false;
+    if (drone.group.visible) {
+      camera.updateMatrixWorld();
+      const p = this.dronePoint.copy(drone.craft.position).project(camera);
+      inView = p.z >= -1 && p.z <= 1 && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
+      if (inView) {
+        this.droneMarker.style.left = `clamp(48px, ${(p.x + 1) * 50}%, calc(100% - 48px))`;
+        this.droneMarker.style.top = `max(42px, ${(1 - p.y) * 50}%)`;
+        if (this.droneMarker.textContent !== label) this.droneMarker.textContent = label;
+      }
+    }
+    this.droneMarker.hidden = !inView;
+    this.droneReserve.hidden = inView || (!drone.group.visible && reserve === 30);
+    const status = drone.group.visible ? label : battery;
+    if (this.droneReserve.textContent !== status) this.droneReserve.textContent = status;
+  }
+
   updateHull(health, heat) {
     const label = '♥ ' + Math.ceil(health) + '%';
     if (this.hullValue.textContent !== label) this.hullValue.textContent = label;
@@ -189,7 +216,7 @@ export class FlightHUD {
         <div class="pjmc-mission-badge" id="pjmc-hud-mission">EARTH ORBIT</div>
       </div>
 
-      <div class="flight-condition"><span aria-label="Hull health" class="hull-value"></span><span class="heat-value" hidden></span></div>
+      <div class="flight-condition"><span aria-label="Hull health" class="hull-value"></span><span class="heat-value" hidden></span><span class="drone-reserve" title="Repair battery remaining" hidden></span></div>
       <div class="pjmc-hud-center">
         <div class="pjmc-speed-gauge">
           <span class="pjmc-gauge-val" id="pjmc-hud-speed">0</span>
@@ -227,6 +254,7 @@ export class FlightHUD {
     this.root.appendChild(this.telemetryEl);
 
     this.hullValue = this.telemetryEl.querySelector('.hull-value');
+    this.droneReserve = this.telemetryEl.querySelector('.drone-reserve');
     this.heatValue = this.telemetryEl.querySelector('.heat-value');
     this.speedValEl = this.telemetryEl.querySelector('#pjmc-hud-speed');
     this.boostFillEl = this.telemetryEl.querySelector('#pjmc-hud-boost-fill');
