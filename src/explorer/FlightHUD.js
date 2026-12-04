@@ -63,7 +63,7 @@ export class FlightHUD {
   }
   updateMeteorHUD(challenge,camera) {
     this.meteorPanel.hidden=challenge.phase==='idle';
-    this.meteorPanel.querySelector('strong').textContent=challenge.health;
+    this.meteorPanel.querySelector('strong').textContent=Math.ceil(challenge.health);
     this.meteorPanel.querySelector('progress').value=challenge.health;
     this.meteorPanel.classList.toggle('low',challenge.health<=30);
     const text=challenge.phase==='warning' ? `⚠ Meteor shower in ${Math.max(1,Math.ceil(challenge.timer))}…` : challenge.phase==='active' ? `Dodge meteors • ${Math.max(0,Math.ceil(challenge.timer))}s${challenge.shield?' • SHIELD ON':''}` : challenge.phase==='complete' ? 'Meteor zone cleared ✓' : 'Hull secure';
@@ -120,6 +120,7 @@ export class FlightHUD {
   updateChallengeHUD(state) {
     this.challengePanel.hidden = !state.visible;
     this.root.classList.toggle('has-challenge', Boolean(state.visible));
+    this.root.dataset.practice = state.visible && state.training ? state.step.split('/')[0] : '';
     if (!state.visible) return;
     const ui = this.challengeUI;
     ui.step.textContent = state.step; ui.title.textContent = state.title;
@@ -159,6 +160,15 @@ export class FlightHUD {
     }
   }
 
+  updateHull(health, heat) {
+    const label = '♥ ' + Math.ceil(health) + '%';
+    if (this.hullValue.textContent !== label) this.hullValue.textContent = label;
+    this.heatValue.hidden = heat <= 0;
+    const warning = '☀ ' + Math.ceil(heat) + '%';
+    if (this.heatValue.textContent !== warning) this.heatValue.textContent = warning;
+    this.heatValue.classList.toggle('overheat', heat >= 100);
+  }
+
   buildTelemetryHUD() {
     this.telemetryEl = document.createElement('div');
     this.telemetryEl.className = 'pjmc-telemetry-bar';
@@ -179,6 +189,7 @@ export class FlightHUD {
         <div class="pjmc-mission-badge" id="pjmc-hud-mission">EARTH ORBIT</div>
       </div>
 
+      <div class="flight-condition"><span aria-label="Hull health" class="hull-value"></span><span class="heat-value" hidden></span></div>
       <div class="pjmc-hud-center">
         <div class="pjmc-speed-gauge">
           <span class="pjmc-gauge-val" id="pjmc-hud-speed">0</span>
@@ -215,6 +226,8 @@ export class FlightHUD {
 
     this.root.appendChild(this.telemetryEl);
 
+    this.hullValue = this.telemetryEl.querySelector('.hull-value');
+    this.heatValue = this.telemetryEl.querySelector('.heat-value');
     this.speedValEl = this.telemetryEl.querySelector('#pjmc-hud-speed');
     this.boostFillEl = this.telemetryEl.querySelector('#pjmc-hud-boost-fill');
     this.missionBadgeEl = this.telemetryEl.querySelector('#pjmc-hud-mission');
@@ -598,7 +611,7 @@ export class FlightHUD {
   openDiary() {
     this.diaryModal.querySelector('.student-badges').textContent = `${this.progress.data.name} • ${this.progress.stars} ★ • ${Object.keys(this.progress.data.badges).map(id => MISSIONS.find(m => m.id === id)?.reward).join(' · ') || 'पहले मिशन से अपना पहला बैज पाएँ'}`;
     const paints = this.diaryModal.querySelector('.student-paints'); paints.replaceChildren();
-    [['Silver', '#ecf2f8', 0], ['Gold', '#f4b942', 3], ['Violet', '#ad8cff', 6]].forEach(([name, color, stars]) => {
+    [['Silver', '#e8ecf1', 0], ['Gold', '#f4b942', 3], ['Violet', '#ad8cff', 6]].forEach(([name, color, stars]) => {
       const button = document.createElement('button'); button.className = 'pjmc-btn-secondary'; button.textContent = `${name} • ${stars} ★`;
       button.disabled = this.progress.stars < stars;
       button.addEventListener('click', () => {

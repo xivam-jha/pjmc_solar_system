@@ -31,7 +31,7 @@ export class StudentProgress {
   constructor() {
     this.student = getAuthenticatedStudent();
     this.storageKey = this.student ? `${STORAGE_KEY}:student:${this.student.id}` : STORAGE_KEY;
-    this.data = { name: 'Pilot', badges: {}, pending: {}, photos: [], color: '#ecf2f8', skin: null, trainingSeen: false, trainingDone: false, flights: {} };
+    this.data = { name: 'Pilot', badges: {}, pending: {}, photos: [], color: '#e8ecf1', skin: null, trainingSeen: false, trainingDone: false, flights: {} };
     try {
       const saved = JSON.parse(localStorage.getItem(this.storageKey));
       if (saved && typeof saved === 'object') {
@@ -39,7 +39,7 @@ export class StudentProgress {
         this.data.badges = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.badges?.[id]).map(id => [id, true]));
         this.data.pending = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.pending?.[id]).map(id => [id, true]));
         this.data.photos = Array.isArray(saved.photos) ? saved.photos.filter(p => typeof p?.image === 'string' && p.image.startsWith('data:image/jpeg;base64,') && typeof p.title === 'string').slice(-8) : [];
-        if (['#ecf2f8', '#f4b942', '#ad8cff'].includes(saved.color)) this.data.color = saved.color;
+        if (['#e8ecf1', '#f4b942', '#ad8cff'].includes(saved.color)) this.data.color = saved.color;
         this.data.trainingSeen = saved.trainingSeen === true;
         this.data.trainingDone = saved.trainingDone === true;
         if (FLIGHT_SKINS.some(s => s.id === saved.skin && this.data.badges[s.mission])) this.data.skin = saved.skin;
