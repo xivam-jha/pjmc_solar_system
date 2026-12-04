@@ -164,7 +164,7 @@ export class FlightHUD {
     const label = '♥ ' + Math.ceil(health) + '%';
     if (this.hullValue.textContent !== label) this.hullValue.textContent = label;
     this.heatValue.hidden = heat <= 0;
-    const warning = '☀ ' + Math.ceil(heat) + '%';
+    const warning = (heat >= 100 ? '⚠ ☀ ' : '☀ ') + Math.ceil(heat) + '%';
     if (this.heatValue.textContent !== warning) this.heatValue.textContent = warning;
     this.heatValue.classList.toggle('overheat', heat >= 100);
   }

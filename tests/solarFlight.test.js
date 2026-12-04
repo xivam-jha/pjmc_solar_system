@@ -7,7 +7,7 @@ import { Rocket } from '../src/explorer/Rocket.js';
 test('heat gives warning first, damages only during excess exposure, cools immediately on retreat', () => {
   assert.equal(solarExposure(40, 10), 0);
   assert.ok(solarExposure(1, 10) > solarExposure(6, 10));
-  assert.deepEqual(advanceHeat(0, 1, 2), { heat: 62, damage: 0 });
+  assert.deepEqual(advanceHeat(0, 1, 1), { heat: 63, damage: 0 });
   const full = advanceHeat(95, 1, 1);
   assert.equal(full.heat, 100);
   assert.ok(full.damage > 0 && full.damage < 12);

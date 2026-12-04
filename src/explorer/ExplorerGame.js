@@ -55,6 +55,7 @@ export class ExplorerGame {
     // Build planet registry for quick world-coordinate lookups
     this.planetRegistry = new Map();
     this.planetRegistry.set('sun', {
+      body: sun,
       data: sun.data,
       surfaceMesh: sun.surfaceMesh,
       root: sun.bodyGroup,
@@ -988,6 +989,15 @@ export class ExplorerGame {
       const baseR = entry.body?.radiusWorld || entry.surfaceMesh.getWorldScale(new THREE.Vector3()).x;
       const minAltitude = baseR + 0.35;
       if (dist < minAltitude) {
+        if (id === 'sun') {
+          // Stay in the corona so heat continues to act. The pilot keeps
+          // steering authority and can fly outward from the photosphere.
+          const outward = this.tempV3.copy(this.rocket.position).sub(pPos);
+          if (outward.lengthSq() < 1e-12) outward.copy(previousPosition).sub(pPos);
+          if (outward.lengthSq() < 1e-12) outward.set(0, 1, 0);
+          this.rocket.position.copy(pPos).addScaledVector(outward.normalize(), minAltitude);
+          continue;
+        }
         this.safePosition.copy(recoverOutsideBodies(this.safePosition, this.planetRegistry));
         this.rocket.position.copy(this.safePosition);
         this.rocket.quaternion.copy(this.safeRotation);

@@ -6,7 +6,8 @@ export function solarExposure(altitude, radius) {
 
 export function advanceHeat(heat, exposure, dt) {
   if (exposure <= 0) return { heat: Math.max(0, heat - 27 * dt), damage: 0 };
-  const rate = 6 + 25 * exposure;
+  // Heat rises more sharply near the visible surface than at the edge.
+  const rate = 6 + 25 * exposure + 32 * exposure * exposure;
   const hotSeconds = Math.max(0, dt - (100 - heat) / rate);
   return { heat: Math.min(100, heat + rate * dt), damage: hotSeconds * (4 + 8 * exposure) };
 }
