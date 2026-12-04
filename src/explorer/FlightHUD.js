@@ -38,6 +38,9 @@ export class FlightHUD {
     this.droneMarker = document.createElement('div');
     this.droneMarker.className = 'repair-drone-marker';
     this.droneMarker.hidden = true;
+    this.dronePrompt = document.createElement('span');
+    this.droneBattery = document.createElement('small');
+    this.droneMarker.append(this.dronePrompt, this.droneBattery);
     this.root.append(this.droneMarker);
     this.buildCockpitOverlay();
     this.buildNavArrow();
@@ -166,7 +169,7 @@ export class FlightHUD {
     }
   }
 
-  updateDrone(drone, camera) {
+  updateDrone(drone, camera, health) {
     const reserve = Math.max(0, Math.ceil(drone.charge - 1e-8));
     const battery = '🔧 ' + reserve;
     const label = battery + (drone.beam.visible ? ' · ♥ +' : ' · BRAKE');
@@ -176,9 +179,14 @@ export class FlightHUD {
       const p = this.dronePoint.copy(drone.craft.position).project(camera);
       inView = p.z >= -1 && p.z <= 1 && Math.abs(p.x) <= 1 && Math.abs(p.y) <= 1;
       if (inView) {
-        this.droneMarker.style.left = `clamp(48px, ${(p.x + 1) * 50}%, calc(100% - 48px))`;
-        this.droneMarker.style.top = `max(42px, ${(1 - p.y) * 50}%)`;
-        if (this.droneMarker.textContent !== label) this.droneMarker.textContent = label;
+        this.droneMarker.style.setProperty('--drone-x', (p.x + 1) * 50 + '%');
+        this.droneMarker.style.top = `max(66px, ${(1 - p.y) * 50}%)`;
+        const prompt = drone.beam.visible
+          ? `💙 मरम्मत जारी है… ${Math.ceil(health)}%`
+          : '🔧 हेल्थ बढ़ाने के लिए BRAKE दबाएँ';
+        if (this.dronePrompt.textContent !== prompt) this.dronePrompt.textContent = prompt;
+        const remaining = '🔋 ' + reserve;
+        if (this.droneBattery.textContent !== remaining) this.droneBattery.textContent = remaining;
       }
     }
     this.droneMarker.hidden = !inView;

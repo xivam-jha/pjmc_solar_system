@@ -1111,7 +1111,7 @@ export class ExplorerGame {
     this.drone.update(dt, this.rocket, this.controls.getInput(), this.flightSpeed, hull,
       exposure === 0 && this.solarHeat <= 20);
     this.hud.updateHull(hull.health, this.solarHeat);
-    this.hud.updateDrone(this.drone, this.camera);
+    this.hud.updateDrone(this.drone, this.camera, hull.health);
     const rocketPos = this.rocket.position;
 
     // Find target planet position & distance
