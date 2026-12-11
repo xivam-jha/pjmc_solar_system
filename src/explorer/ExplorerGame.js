@@ -15,6 +15,7 @@ import { AudioSystem } from './AudioSystem.js';
 import { LaunchSequence } from './LaunchSequence.js';
 import { MissionManager, MISSIONS } from './Missions.js';
 import { StudentProgress } from './StudentProgress.js';
+import { startScienceMission } from '../science/ScienceMission.js';
 import { FlightHUD } from './FlightHUD.js';
 
 import {
@@ -302,6 +303,13 @@ export class ExplorerGame {
         );
       },
 
+      onScienceMission: (id) => {
+        this.scienceSession = startScienceMission(this,id,() => {
+          this.scienceSession = null;
+          this.hud.selectMissionCategory('science');
+          this.hud.missionModalEl.querySelector('#tab-science').focus();
+        });
+      },
       onSelectMission:
         id => this.startLaunchForMission(id),
 
@@ -434,7 +442,12 @@ export class ExplorerGame {
       }
     };
 
+    this.retryPending = () => {
+      if (this.progress.student && Object.keys(this.progress.data.pending).length) this.progress.syncOnline();
+    };
+    window.addEventListener('online', this.retryPending);
     this.onWindowBlur = () => {
+      this.scienceSession?.pause();
 
       this.pauseFlight();
     };
@@ -1346,6 +1359,10 @@ export class ExplorerGame {
   // ================================================
 
   handleAndroidBack() {
+    if (this.scienceSession) {
+      this.scienceSession.close();
+      return true;
+    }
 
     // Main Solar System will handle its own Back.
 
@@ -3765,7 +3782,8 @@ export class ExplorerGame {
 
       this.boostPower,
 
-      this.isBoosting
+      this.isBoosting,
+      this.flightSpeed / this.maxCruiseSpeed
     );
 
     this.audio.playEngineThrottle(
@@ -3791,9 +3809,9 @@ export class ExplorerGame {
 
     return new THREE.Vector3(
 
-      .12,
+      back * .22,
 
-      back * .43,
+      back * .62,
 
       -back
     );
@@ -4215,6 +4233,8 @@ export class ExplorerGame {
   // ================================================
 
   destroy() {
+    this.scienceSession?.close();
+    window.removeEventListener('online', this.retryPending);
 
     this.closeAndroidBackDialog();
 

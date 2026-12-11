@@ -17,6 +17,8 @@ import { FLIGHT_SKINS } from './FlightRewards.js';
 import { MISSIONS } from './Missions.js';
 import { BRAND, getMonogramSvg } from '../config/brand.js';
 
+import { missions as scienceMissions } from '../science/catalog.js';
+import { language, word, flightNames } from '../science/language.js';
 const ASSET_BASE = import.meta.env?.BASE_URL || '/';
 
 export class FlightHUD {
@@ -364,6 +366,7 @@ export class FlightHUD {
         <div class="mission-tabs" role="tablist" aria-label="Flight categories">
           <button type="button" role="tab" id="tab-missions" data-tab="missions" aria-controls="mission-cards" aria-selected="true">Missions <span>4</span></button>
           <button type="button" role="tab" id="tab-challenges" data-tab="challenges" aria-controls="mission-cards" aria-selected="false" tabindex="-1">Challenges <span>6</span></button>
+          <button type="button" role="tab" id="tab-science" data-tab="science" aria-controls="mission-cards" aria-selected="false" tabindex="-1">Science Missions</button>
         </div>
         <div class="pjmc-mission-grid" id="mission-cards" role="tabpanel" aria-labelledby="tab-missions">
           ${cardsHtml}
@@ -423,7 +426,7 @@ export class FlightHUD {
       tab.addEventListener('keydown', event => {
         if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
         event.preventDefault();
-        const next = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : 1 - index;
+        const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length-1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
         tabs[next].click(); tabs[next].focus();
       });
     });
@@ -431,6 +434,7 @@ export class FlightHUD {
   }
 
   selectMissionCard(id) {
+    const t=(...s)=>word(language(),...s);
     const mission = MISSIONS.find(m => m.id === id);
     if (!mission || !this.progress.unlocked(id)) return;
     this.selectedMissionId = id;
@@ -444,7 +448,7 @@ export class FlightHUD {
     brief.querySelector('span').textContent = mission.id === 'free_flight' ? 'FREE EXPLORATION' : `${mission.reward} · 3 ★${mission.duration ? ' · ' + mission.duration : ''}`;
     const best = this.progress.data.flights[mission.id]?.best;
     if (best) brief.querySelector('span').textContent += ` · Best ${best.seconds}s · ${best.medal} (this device)`;
-    this.missionModalEl.querySelector('#pjmc-launch-btn').textContent = `Launch ${mission.num} ↗`;
+    this.missionModalEl.querySelector('#pjmc-launch-btn').textContent = `${t('Launch','लॉन्च','उड़ान')} ${mission.num} ↗`;
   }
 
   selectMissionCategory(category) {
@@ -456,6 +460,30 @@ export class FlightHUD {
     this.missionModalEl.querySelectorAll('.pjmc-mission-card').forEach(card => { card.hidden = card.dataset.category !== category; });
     const grid = this.missionModalEl.querySelector('.pjmc-mission-grid');
     grid.setAttribute('aria-labelledby', `tab-${category}`); grid.scrollTop = 0;
+    grid.querySelector('.science-picker')?.remove();
+    const science = category === 'science';
+    this.missionModalEl.querySelector('.mission-brief').hidden = science;
+    this.missionModalEl.querySelector('#pjmc-launch-btn').hidden = science;
+    const lang = language();
+    this.missionModalEl.querySelector('#tab-science').textContent = word(lang,'Science Missions','विज्ञान मिशन','विज्ञान अभियान');
+    if (science) {
+      const picker = document.createElement('div');
+      picker.className = 'science-picker';
+      const mars = document.createElement('fieldset');
+      const title = document.createElement('legend');
+      title.textContent = word(lang,'Mars campaign','मंगल अभियान','मंगल अभियान');
+      mars.append(title); picker.append(mars);
+      for (const [id,names] of Object.entries(scienceMissions)) {
+        const button = document.createElement('button');
+        button.className = 'science-choice';
+        button.type = 'button';
+        button.textContent = word(lang,...names) + (this.progress.data.science?.[id] ? ' ✓' : '');
+        button.onclick = () => this.callbacks.onScienceMission?.(id,button);
+        (['launch','landing','rover'].includes(id) ? mars : picker).append(button);
+      }
+      grid.append(picker);
+      return;
+    }
     const selected = MISSIONS.find(m => m.id === this.selectedMissionId);
     if ((selected?.category || 'missions') !== category || !this.progress.unlocked(this.selectedMissionId)) {
       this.selectedMissionId = MISSIONS.find(m => (m.category || 'missions') === category && this.progress.unlocked(m.id)).id;
@@ -646,6 +674,8 @@ export class FlightHUD {
 
   openDiary() {
     this.diaryModal.querySelector('.student-badges').textContent = `${this.progress.data.name} • ${this.progress.stars} ★ • ${Object.keys(this.progress.data.badges).map(id => MISSIONS.find(m => m.id === id)?.reward).join(' · ') || 'पहले मिशन से अपना पहला बैज पाएँ'}`;
+    const completed=Object.keys(this.progress.data.science || {}).filter(id=>scienceMissions[id]);
+    if(completed.length)this.diaryModal.querySelector('.student-badges').append(' · '+completed.map(id=>word(language(),...scienceMissions[id])).join(' · '));
     const paints = this.diaryModal.querySelector('.student-paints'); paints.replaceChildren();
     [['Silver', '#e8ecf1', 0], ['Gold', '#f4b942', 3], ['Violet', '#ad8cff', 6]].forEach(([name, color, stars]) => {
       const button = document.createElement('button'); button.className = 'pjmc-btn-secondary'; button.textContent = `${name} • ${stars} ★`;
@@ -722,7 +752,36 @@ export class FlightHUD {
     this.diaryModal.style.display = 'none';
   }
 
+  localizeMenu() {
+    const lang=language(), t=(...s)=>word(lang,...s);
+    const menu=this.missionModalEl;
+    menu.querySelector('.pjmc-modal-title').textContent=t('Choose your mission','मिशन चुनें','अभियान चुनू');
+    menu.querySelector('.practice-button').textContent=t('Practice','अभ्यास','अभ्यास')+' · 30 s';
+    menu.querySelector('#tab-missions').firstChild.textContent=t('Missions ','मिशन ','अभियान ');
+    menu.querySelector('#tab-challenges').firstChild.textContent=t('Challenges ','चुनौतियाँ ','चुनौती ');
+    menu.querySelector('#pjmc-back-to-solar').textContent=t('← Back','← वापस','← पाछाँ');
+    for(const card of menu.querySelectorAll('.pjmc-mission-card')){
+      const names=flightNames[card.dataset.id];
+      if(names)card.querySelector('h3').textContent=t(...names);
+    }
+    const controls = [
+      ['#pjmc-pause-resume','Resume','जारी रखें','जारी राखू'],
+      ['#pjmc-pause-restart','Restart mission','मिशन फिर शुरू करें','अभियान फेर शुरू करू'],
+      ['#pjmc-pause-settings','Flight controls','उड़ान के कंट्रोल','उड़ानक नियन्त्रण'],
+      ['#student-camera','Switch camera','कैमरा बदलें','कैमरा बदलू'],
+      ['#student-diary','Space Diary','अंतरिक्ष डायरी','अन्तरिक्ष डायरी'],
+      ['#student-photo','Take photo','फ़ोटो लें','फोटो लिअ'],
+      ['#pjmc-pause-exit','Return to solar system','सौरमंडल पर लौटें','सौरमंडल दिस लौटू']
+    ];
+    for(const [selector,...words] of controls)this.pauseModalEl.querySelector(selector).textContent=t(...words);
+    this.pauseModalEl.querySelector('h2').textContent=t('Flight paused','उड़ान रुकी है','उड़ान रुकल अछि');
+    this.telemetryEl.querySelector('.pjmc-target-row .pjmc-label-dim').textContent=t('Target','लक्ष्य','लक्ष्य');
+    this.telemetryEl.querySelector('.pjmc-dist-row .pjmc-label-dim').textContent=t('Distance','दूरी','दूरी');
+  }
+
   openMissionModal() {
+    this.localizeMenu();
+    const t=(...s)=>word(language(),...s);
     this.meteorPanel.hidden=true;this.meteorMarker.hidden=true;
     this.updateChallengeHUD({ visible: false });
     const count = Object.keys(LESSONS).length;
@@ -732,9 +791,9 @@ export class FlightHUD {
       card.dataset.locked = String(!unlocked);
       const button = card.querySelector('button');
       button.disabled = !unlocked;
-      button.textContent = unlocked ? 'Select mission' : 'Locked';
+      button.textContent = unlocked ? t('Select mission','चुनें','चुनू') : t('Locked','लॉक','बन्द');
       button.setAttribute('aria-pressed', String(card.classList.contains('active-card')));
-      card.querySelector('.mission-status').textContent = this.progress.data.badges[card.dataset.id] ? '✓ Completed' : unlocked ? 'Ready to fly' : '🔒 Locked';
+      card.querySelector('.mission-status').textContent = this.progress.data.badges[card.dataset.id] ? t('✓ Completed','✓ पूरा','✓ पूर्ण') : unlocked ? t('Ready','तैयार','तैयार') : '🔒';
     });
     this.selectMissionCategory(this.missionCategory);
     this.show();

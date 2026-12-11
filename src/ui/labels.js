@@ -34,7 +34,7 @@ export class Labels {
     }
   }
 
-  setLanguage(lang) { this.lang = lang; for (const entry of this.entries) entry.labelEl.textContent = lang === 'hi' ? (HI[entry.name] || entry.name) : entry.name; }
+  setLanguage(lang) { this.lang = lang; for (const entry of this.entries) entry.labelEl.textContent = lang !== 'en' ? (HI[entry.name] || entry.name) : entry.name; }
 
   setEnabled(on) {
     this.enabled = on;

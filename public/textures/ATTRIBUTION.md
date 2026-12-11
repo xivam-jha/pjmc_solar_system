@@ -42,3 +42,7 @@ License terms: [Creative Commons Attribution 4.0 International (CC BY 4.0)](http
 ### 3. Auxiliary Data Maps (Specularity, Bump, Elevation)
 - `earth_specular.jpg`: NASA ocean/water mask indicating 100% specular reflectance on oceans and 0% on continental landmasses.
 - Surface Bump Maps (`mercury_bump.jpg`, `earth_bump.jpg`, `mars_bump.jpg`, `moon_bump.jpg`): Derived from USGS digital elevation models (DEM), LRO LOLA, and MGS MOLA laser altimetry.
+
+### Focused planet maps
+
+The Earth daytime, Mars, Jupiter and Saturn detail maps in `public/textures/detail/` are local WebP conversions of Solar System Scope's Earth daymap, Mars, Jupiter and Saturn downloads. These PJMC derivatives use 4096 × 2048 pixels and lossy WebP encoding. Attribution: Solar System Scope, [Solar System Textures](https://www.solarsystemscope.com/textures/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).

@@ -11,6 +11,8 @@ import {
  */
 
 import * as THREE from 'three';
+import './science/science.css';
+import { FocusedTexture } from './textures/FocusedTexture.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 import {
@@ -462,6 +464,7 @@ async function init() {
 
   controls.rotateSpeed = 0.65;
 
+  controls.zoomToCursor = true;
   controls.zoomSpeed = 0.85;
 
   controls.maxDistance = 26000;
@@ -742,6 +745,7 @@ async function init() {
   // ================================================
 
   let followed = null;
+  const focusedTexture = new FocusedTexture(renderer);
 
   let surface = null;
 
@@ -826,6 +830,7 @@ async function init() {
 
     infoPanel.hide();
 
+    camera.clearViewOffset();
     surface = new MarsSurface(
 
       renderer.domElement,
@@ -835,7 +840,7 @@ async function init() {
         exitMarsSurface();
       },
 
-      infoPanel.lang === 'hi'
+      infoPanel.lang
     );
   }
 
@@ -892,9 +897,24 @@ async function init() {
   // PLANET CAMERA FOCUS
   // ================================================
 
+  function frameGlobe() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const box = infoPanel.panel.getBoundingClientRect();
+    const narrow = box.width > w * .6;
+    const right = narrow ? w : Math.min(w,box.left);
+    const bottom = narrow ? box.top : h - 64;
+    const top = Math.min(70, h * .12);
+    const usableHeight = Math.max(h*.25,bottom-top);
+    camera.setViewOffset(w,h,(w-right)/2,(h-top-bottom)/2,w,h);
+    return Math.min(right/w*camera.aspect,usableHeight/h);
+  }
+
   function focusBody(entry) {
 
     followed = entry;
+    focusedTexture.select(entry, adaptiveQuality.getCurrentTier());
+    controls.zoomToCursor = false;
+    controls.minDistance = Math.max(1e-9, entry.body.radiusWorld * 1.045);
 
     focusTweenActive = true;
 
@@ -905,6 +925,8 @@ async function init() {
       activeCamTween.done = true;
     }
 
+    infoPanel.show(entry.data,entry.parentName);
+    const frameFraction = frameGlobe();
     const startCam =
       camera.position.clone();
 
@@ -959,21 +981,10 @@ async function init() {
         const bodyPos =
           entry.body.getWorldPosition(_v1);
 
-        const ringSpan =
-
-          entry.data.rings
-
-            ? entry.data.rings.outer * 2.6
-
-            : 0;
-
-        const dist = Math.max(
-
-          entry.body.radiusWorld *
-            Math.max(4.5, ringSpan),
-
-          0.01
-        );
+        const halfFov = THREE.MathUtils.degToRad(camera.fov / 2);
+        const extent = entry.body.radiusWorld * (entry.data.rings?.outer || 1);
+        const halfAngle = Math.atan(Math.tan(halfFov) * frameFraction);
+        const dist = 1.25 * extent / Math.sin(halfAngle);
 
         const desired =
 
@@ -1018,12 +1029,7 @@ async function init() {
 
     hud.setFreeCam(false);
 
-    infoPanel.show(
 
-      entry.data,
-
-      entry.parentName
-    );
 
     updateOrbitVisibility();
   }
@@ -1033,8 +1039,17 @@ async function init() {
   // ================================================
 
   function releaseFocus() {
+    if (activeCamTween) {
+      activeCamTween.done = true;
+      activeCamTween = null;
+      focusTweenActive = false;
+      controls.enabled = true;
+    }
 
     followed = null;
+    focusedTexture.select(null);
+    camera.clearViewOffset();
+    controls.zoomToCursor = true;
 
     controls.minDistance = 0.01;
 
@@ -1139,30 +1154,8 @@ async function init() {
 
     lastFollowPos.copy(bodyPos);
 
-    const mars =
-      followed.id === 'mars';
+    controls.minDistance = Math.max(1e-9, followed.body.radiusWorld * 1.045);
 
-    controls.minDistance = Math.max(
-
-      followed.body.radiusWorld *
-
-        (mars ? 1.06 : 1.5),
-
-      1e-8
-    );
-
-    if (
-
-      mars &&
-
-      camera.position.distanceTo(bodyPos)
-
-        <= followed.body.radiusWorld * 1.12
-
-    ) {
-
-      enterMarsSurface();
-    }
   }
 
   // ================================================
@@ -1374,6 +1367,8 @@ async function init() {
 
       onGoToNow: () => {
 
+        playing = true;
+        hud.setPlaying(true);
         simMs =
           Date.now() - epochMs;
 
@@ -1462,6 +1457,13 @@ async function init() {
   adaptiveQuality.onQualityChange(
 
     (preset, tier) => {
+      if (!explorerModeActive) {
+        const ratio = Math.min(window.devicePixelRatio, {low:1, balanced:1.5, high:2, ultra:2.5}[tier]);
+        renderer.setPixelRatio(ratio);
+        composer?.setPixelRatio(ratio);
+      }
+      focusedTexture.select(followed,tier);
+      planetTextureManager.setAnisotropy(Math.min(renderer.capabilities.getMaxAnisotropy(), preset.anisotropy));
 
       hud.setQuality(
 
@@ -1493,21 +1495,7 @@ async function init() {
 
     document.getElementById('labels'),
 
-    entries.map(
-
-      (e) => ({
-
-        id: e.id,
-
-        name: e.name,
-
-        isMoon: e.isMoon,
-
-        parentId: e.parentId,
-
-        body: e.body,
-      })
-    ),
+    entries,
 
     (id) =>
 
@@ -1520,6 +1508,9 @@ async function init() {
   // SPACE EXPLORER GAME
   // ================================================
 
+  infoPanel.setLanguage(hud.getLanguage());
+  labels.setLanguage(hud.getLanguage());
+  aboutModal.setLanguage(hud.getLanguage());
   let explorerGame = null;
 
   try {
@@ -1589,6 +1580,31 @@ async function init() {
   const canvas =
     renderer.domElement;
 
+  // Rescale free dolly travel to the depth of a body under the gesture.
+  // Keep the current camera direction so acquiring a depth never snaps the view.
+  const touchPositions = new Map();
+  function aimFreeZoom(x,y) {
+    if (followed || surface || explorerModeActive || !controls.enabled) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer.set((x-rect.left)/rect.width*2-1,1-(y-rect.top)/rect.height*2);
+    raycaster.setFromCamera(pointer,camera);
+    const hit = raycaster.intersectObjects(pickMeshes,false)[0];
+    if (!hit) return;
+    const forward = camera.getWorldDirection(_v1);
+    const depth = _v2.copy(hit.point).sub(camera.position).dot(forward);
+    if (depth>controls.minDistance) controls.target.copy(camera.position).addScaledVector(forward,depth);
+  }
+  canvas.addEventListener('wheel', e=>aimFreeZoom(e.clientX,e.clientY), {capture:true,passive:true});
+  canvas.addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch')return;
+    touchPositions.set(e.pointerId,[e.clientX,e.clientY]);
+    if(touchPositions.size===2){
+      const [a,b]=touchPositions.values();
+      aimFreeZoom((a[0]+b[0])/2,(a[1]+b[1])/2);
+    }
+  },true);
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])
+    canvas.addEventListener(type,e=>touchPositions.delete(e.pointerId));
   canvas.addEventListener(
 
     'pointerdown',
@@ -1699,6 +1715,14 @@ async function init() {
           false
         );
 
+      // Labels sit above tiny planets. Keep touch gestures on the canvas,
+      // then resolve a stationary label tap using its displayed rectangle.
+      const labelEntry = entries.find(entry => {
+        if (!labelsEnabled || !entry.labelEl || entry.labelEl.style.display === 'none') return false;
+        const rect = entry.labelEl.getBoundingClientRect();
+        return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
+      });
+      if (labelEntry) { focusBody(labelEntry); return; }
       if (hits.length > 0) {
 
         focusBody(
@@ -1820,6 +1844,9 @@ async function init() {
   // ================================================
 
   function handleSpaceBack() {
+    const comparison = document.querySelector('.planet-comparison[open]');
+    if (comparison) { comparison.close(); return true; }
+
 
     // ==============================================
     // PRIORITY 1: ABOUT MODAL
@@ -1954,6 +1981,7 @@ async function init() {
         window.innerHeight;
 
       camera.aspect = w / h;
+      if (followed && !surface && !explorerModeActive) frameGlobe();
 
       camera.updateProjectionMatrix();
 
@@ -1985,7 +2013,7 @@ async function init() {
     const ist =
       new Intl.DateTimeFormat(
 
-        'en-IN',
+        hud.getLanguage() + '-IN',
 
         {
 
@@ -2009,7 +2037,7 @@ async function init() {
       ).format(d);
 
     hud.setDate(
-      `${ist} IST`
+      `${ist} IST`, playing && speedIndex === 0 && Math.abs(d.getTime() - Date.now()) < 2000
     );
   }
 
@@ -2021,12 +2049,10 @@ async function init() {
 
     timer.update();
 
-    const dt = Math.min(
-
-      timer.getDelta(),
-
-      0.1
-    );
+    if (explorerGame?.scienceSession) return;
+    const elapsed = timer.getDelta();
+    const dt = Math.min(elapsed, 0.1);
+    if (!document.hidden && elapsed < 1) adaptiveQuality.update(elapsed);
 
     // ==============================================
     // MARS SURFACE MODE
@@ -2048,7 +2074,7 @@ async function init() {
     // GRAPHICS AND TWEENS
     // ==============================================
 
-    adaptiveQuality.update(dt);
+
 
     updateTweens(dt);
 
