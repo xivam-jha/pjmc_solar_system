@@ -41,3 +41,29 @@ Add a short mission to Space Explorer using the existing spacecraft, planetary v
 - **Mobile and language:** Test the date slider, launch, replay and comparison on Android WebView in Hindi, English and Maithili.
 
 Sources: [NASA JPL — Calculating Launch Windows](https://www.jpl.nasa.gov/edu/resources/lesson-plan/lets-go-to-mars-calculating-launch-windows/) · [ISRO — Mars Orbiter Mission FAQ](https://www.isro.gov.in/ISRO_EN/FAQ_MarsOrbiterMission.html)
+
+## Later — Science mission types (classes 10–12)
+
+List these in the mission chooser. Link Mars Launch Challenge, Mars Landing and Mars Rover in campaign order. Keep each playable independently from the chooser. Use the existing joystick, Speed + and Brake for piloted stages where they fit, and introduce mission-specific controls only in the applicable stage.
+
+| Mission | Mobile controls | Desktop controls | HUD and completion |
+| --- | --- | --- | --- |
+| Mars Launch Challenge | Launch date slider with day-step buttons, Launch, Pause/Resume and Replay. | Focusable slider with arrow-key adjustment, keyboard-operable Launch, playback and replay buttons. | Show simulated date, Earth–Mars angle after the first try, closest approach and two flight trails. A successful attempt reaches Mars within the teaching model's encounter threshold. |
+| Mars Landing | Tap a site on the map, then use the landing stick for lateral steering and separate descent controls. | Select a site through the map or keyboard-accessible site list. Use arrows for lateral steering and dedicated keys plus on-screen buttons for descent. | Show altitude, descent speed, lateral drift and landing zone. Complete on touchdown within the chosen zone and safe speed limits. Allow retry from the start of descent. |
+| SpaDeX Docking | Existing flight controls during approach. In final approach, switch to small translation nudges, rotation nudges and Brake/Hold. | Existing flight bindings during approach. In final approach, use distinct keys for translation and orientation, with an on-screen legend and the same clickable controls. | Show port distance, relative closing speed and angular error. Dock when both ports are aligned and the approach is slow and centered. Retry from a nearby safe position. |
+| Mars Rover Command Relay | Tap command tiles, reorder with visible up/down buttons, then Send or Reset. | Use focus, arrow keys and keyboard-operable Add, Move and Send buttons. | Show the command queue, compressed signal delay and rover position. Complete when the assigned rock is scanned. After a failed run, show the first blocked command and allow edits to the queue. |
+| Europa Survey | Reuse flight steering, Speed + and Brake. Use Camera and Radar buttons, with a scan action inside the flyby window. | Reuse flight bindings. Give Camera, Radar and Scan distinct bindings and clickable equivalents. | Show altitude, current survey region and coverage for each instrument. Finish by surveying the required regions and choosing one for follow-up based on the collected data. |
+| Space Debris Capture | Reuse flight controls to approach. Near the object, use gentle translation and rotation controls to keep pace, then tap Capture. | Use the same precision translation and orientation bindings as docking, with a dedicated Capture action. | Show range, relative closing speed, rotation mismatch and capture readiness. Complete only when the object is in reach and its motion is sufficiently matched. Retry from a safe distance. |
+
+Reuse the precision controls shared by SpaDeX and Space Debris Capture. Keep look controls and flight inputs distinct on touch screens, and check that the joystick and the action button work together. Clear held inputs when pausing, changing control modes, or returning from the background. Display a short control guide for each stage in Hindi, English and Maithili. Verify touch and keyboard controls, successful and failed attempts, retries and narrow-screen HUD on Android WebView.
+
+**Suggested build order:** SpaDeX first to establish precision flight controls, then Space Debris Capture. Develop Mars Landing and Mars Rover as follow-ups to Mars Launch. Add Europa Survey after the flyby and instrument HUD is ready.
+
+### Mission references
+
+- [NASA — Analyzing Proposed Mars Landing Sites](https://www.nasa.gov/stem-content/data-science-learning-analyzing-proposed-mars-landing-sites/)
+- [ISRO — SpaDeX Mission](https://new1.isro.gov.in/mission_SpaDeX.html)
+- [NASA — Mission to Mars Student Challenge](https://www.jpl.nasa.gov/edu/resources/collection/mission-to-mars-student-challenge/)
+- [NASA — Communication Delays for Crewed Mars Missions](https://ntrs.nasa.gov/citations/20220013418)
+- [NASA — Europa Clipper Mission Overview](https://science.nasa.gov/mission/europa-clipper/mission-overview/)
+- [ESA — ClearSpace-1](https://www.esa.int/articles/about-us/directorates/operations/space-safety/clearspace/esa-advances-clearspace-1-development)
