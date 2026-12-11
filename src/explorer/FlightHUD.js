@@ -444,8 +444,22 @@ export class FlightHUD {
       card.querySelector('button').setAttribute('aria-pressed', String(selected));
     });
     const brief = this.missionModalEl.querySelector('.mission-brief');
-    brief.querySelector('p').textContent = mission.category === 'challenges' ? mission.descHi : mission.id === 'free_flight' ? 'अपनी मर्जी से उड़ें। कोई timer या mission objective नहीं।' : `${mission.waypoints.length} PJMC Gold collect करें, meteor shower से बचें और learning question पूरा करें।`;
-    brief.querySelector('span').textContent = mission.id === 'free_flight' ? 'FREE EXPLORATION' : `${mission.reward} · 3 ★${mission.duration ? ' · ' + mission.duration : ''}`;
+    const gold = mission.waypoints.length;
+    const challenges = {
+      challenge_01: ['Return three capsules to the rescue station.','तीनों कैप्सूल बचाव स्टेशन तक पहुँचाएँ।','तीनू कैप्सूल बचाव स्टेशन धरि पहुँचाउ।'],
+      challenge_02: ['Collect three parts and hold steady beside the satellite.','तीन पुर्जे जुटाएँ और उपग्रह के पास स्थिर रहें।','तीन पुर्जा जुटाउ आ उपग्रहक लग स्थिर रहू।'],
+      challenge_03: ['Deliver the cargo through both beacons without damaging it.','दोनों संकेतों से गुज़रकर सामान सुरक्षित पहुँचाएँ।','दुनू संकेत सँ गुजरि सामान सुरक्षित पहुँचाउ।'],
+      challenge_04: ['Trace the lost signal using its strength.','संकेत की तीव्रता देखकर उसका स्रोत खोजें।','संकेतक तीव्रता देखि ओकर स्रोत ताकू।'],
+      challenge_05: ['Collect the marked asteroid samples.','चिह्नित क्षुद्रग्रहों से नमूने जुटाएँ।','चिह्नित क्षुद्रग्रह सँ नमूना जुटाउ।'],
+      challenge_06: ['Align the laser communication link.','लेज़र संचार की दिशा मिलाएँ।','लेजर सम्पर्कक दिशा मिलाउ।']
+    };
+    const free = t('Free flight','मुक्त उड़ान','स्वतन्त्र उड़ान');
+    brief.querySelector('p').textContent = challenges[id] ? t(...challenges[id]) :
+      id === 'free_flight' ? t('Explore at your own pace.','अपनी गति से सौरमंडल देखें।','अपन गति सँ सौरमंडल देखू।') :
+      t('Collect '+gold+' PJMC Gold, fly through the meteor shower and answer the question.',
+        gold+' PJMC गोल्ड जुटाएँ, उल्का-वर्षा पार करें और सवाल का उत्तर दें।',
+        gold+' PJMC गोल्ड जुटाउ, उल्का-वर्षा पार करू आ प्रश्नक उत्तर दिअ।');
+    brief.querySelector('span').textContent = id === 'free_flight' ? free : mission.reward+' · 3 ★'+(mission.duration ? ' · '+mission.duration : '');
     const best = this.progress.data.flights[mission.id]?.best;
     if (best) brief.querySelector('span').textContent += ` · Best ${best.seconds}s · ${best.medal} (this device)`;
     this.missionModalEl.querySelector('#pjmc-launch-btn').textContent = `${t('Launch','लॉन्च','उड़ान')} ${mission.num} ↗`;
@@ -756,6 +770,9 @@ export class FlightHUD {
     const lang=language(), t=(...s)=>word(lang,...s);
     const menu=this.missionModalEl;
     menu.querySelector('.pjmc-modal-title').textContent=t('Choose your mission','मिशन चुनें','अभियान चुनू');
+    menu.querySelector('.student-pilot-name span').textContent=t('Pilot','पायलट','पायलट');
+    menu.querySelector('#student-pilot-name').placeholder=t('Your name','आपका नाम','अहाँक नाम');
+    menu.querySelector('.pjmc-mission-briefing-label').textContent=t('Collect Gold. Discover more.','गोल्ड जुटाएँ और ग्रहों की खोज करें।','गोल्ड जुटाउ आ ग्रहक खोज करू।');
     menu.querySelector('.practice-button').textContent=t('Practice','अभ्यास','अभ्यास')+' · 30 s';
     menu.querySelector('#tab-missions').firstChild.textContent=t('Missions ','मिशन ','अभियान ');
     menu.querySelector('#tab-challenges').firstChild.textContent=t('Challenges ','चुनौतियाँ ','चुनौती ');
@@ -785,7 +802,7 @@ export class FlightHUD {
     this.meteorPanel.hidden=true;this.meteorMarker.hidden=true;
     this.updateChallengeHUD({ visible: false });
     const count = Object.keys(LESSONS).length;
-    this.missionModalEl.querySelector('#student-progress-summary').textContent = `${this.progress.stars} ★ / ${count * 3} • ${Object.keys(this.progress.data.badges).length}/${count} missions complete`;
+    this.missionModalEl.querySelector('#student-progress-summary').textContent = `${this.progress.stars} ★ / ${count * 3} • ${Object.keys(this.progress.data.badges).length}/${count} ${t('missions complete','मिशन पूरे','अभियान पूरा')}`;
     this.missionModalEl.querySelectorAll('.pjmc-mission-card').forEach((card, index) => {
       const unlocked = this.progress.unlocked(card.dataset.id);
       card.dataset.locked = String(!unlocked);
