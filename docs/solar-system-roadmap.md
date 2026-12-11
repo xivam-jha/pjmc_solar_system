@@ -16,6 +16,16 @@
 - Use real frame timing for automatic graphics quality and bounded frame time for simulation updates.
 - Cover the Solar System and Flight interfaces in Hindi, English and Maithili.
 
+## Part 3A — Solar System zoom and planet detail
+
+Use NASA Eyes as an interaction reference for planet selection, orbiting, and scroll or pinch zoom. The live NASA viewer's minimum camera distance was not verified.
+
+- **Zoom before selecting a planet.** Reproduce the report in overview and Free Cam from a fresh load, on desktop with the wheel and on Android WebView with pinch. The current OrbitControls instance is attached to the canvas even without a selected body. Check whether HUD hit areas, the embedding page or camera transition state intercepts gestures. Also check the zoom target: in the default overview it is at the system center, so zoom can move the camera without enlarging the off-center planet the student intended to inspect. Support zoom toward the cursor or pinch midpoint on the visible scene, including empty space. Keep rotation and selection usable and ignore gestures over interactive HUD controls.
+- **Tap to frame the whole planet.** Fit the globe and its rings to the available viewport using camera field of view and aspect ratio. Verify portrait and landscape, the info panel, and both Visualization and True Scale.
+- **Pinch or scroll for a close-up.** Keep the planet centered after selection. Replace the general 1.5-radius stop with a surface-safe close-up distance that accounts for camera clipping and the body's visible layers. Test Earth clouds, Saturn rings and small moons. Make Mars Surface an explicit action so that zoom can inspect Mars without entering its terrain view.
+- **Check planet texture quality before increasing resolution.** Verify which 2K maps actually load on GitHub Pages and the embedded app. Record the dimensions and whether an alternate image or procedural texture is rendered. Check graphics tier, render pixel ratio, filtering, lighting and layer alignment. Start with Earth, Mars, Jupiter and Saturn. If verified 2K maps are still soft at the intended zoom, consider loading higher-resolution maps for the focused body on supported devices.
+- **Acceptance checks.** Verify that pinch works before the first tap, after releasing focus and after leaving Mars Surface. Check that zoom follows the gesture without jumping to Flight or a different planet. Compare near and far screenshots on an Android WebView and desktop, including a low-end quality tier.
+
 ## Later — Compare planets
 
 Add a Compare action in the planet information panel. Let students select any two of the eight planets and display equatorial diameter in km, length of day in hours, and reference distance from the Sun in million km. Show the values side by side on mobile and desktop, with a source link beneath the comparison.
