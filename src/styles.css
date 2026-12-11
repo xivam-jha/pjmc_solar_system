@@ -2657,3 +2657,14 @@ body {
  .pjmc-mission-select-modal .mission-brief{grid-column:2;grid-row:3;align-self:start;max-height:100%;overflow:auto;box-sizing:border-box}.mission-brief p{display:block}
  .pjmc-mission-select-modal .pjmc-modal-footer{grid-column:2;grid-row:4;align-self:end;padding-top:0}.pjmc-mission-select-modal .pjmc-modal-footer button{min-height:40px;padding:8px}
 }
+
+#labels .body-label { pointer-events:none; }
+.planet-comparison { color:#edf5ff; background:#182637; border:1px solid #708395; padding:18px; border-radius:16px; width:min(94vw,500px); }
+.planet-comparison::backdrop { background:#0d1728ba; }
+.planet-comparison header,.compare-pair { display:flex; align-items:center; gap:12px; justify-content:space-between; }
+.planet-comparison h2 { font:600 19px system-ui; margin:0; }
+.planet-comparison button,.planet-comparison select { padding:9px; color:inherit; background:#26384a; border:1px solid #667782; border-radius:8px; }
+.compare-pair {margin:16px 0}.compare-pair select {flex:1;min-width:0}
+.planet-comparison table {border-collapse:collapse;width:100%;font:14px system-ui}
+.planet-comparison th,.planet-comparison td {padding:8px 3px;border-bottom:1px solid #445669;text-align:end}
+.planet-comparison td:first-child {text-align:start}.planet-comparison a{display:inline-block;margin-top:16px;color:#b5deff}

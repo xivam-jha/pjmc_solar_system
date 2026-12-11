@@ -94,7 +94,18 @@ export class AboutModal {
     const p3Title = this.root.querySelector('#pjmc-p3-title');
     const p3Desc = this.root.querySelector('#pjmc-p3-desc');
 
-    if (isHi) {
+    const badge = this.root.querySelector('.pjmc-about-badge');
+    badge.textContent = lang === 'mai' ? 'शैक्षणिक मंच' : isHi ? 'शैक्षणिक मंच' : 'OFFICIAL EDUCATIONAL PLATFORM';
+    if (lang === 'mai') {
+      taglineEl.textContent = 'सीखू • खोजू • बुझू';
+      descEl.textContent = 'PJMC Student विद्यार्थी सभक अध्ययन मंच अछि। एतय 3D दृश्यमे सूर्य, ग्रह आ उपग्रह देखू आ हुनकर कक्षाक गति बुझू।';
+      p1Title.textContent = 'सौरमंडलक अन्वेषण';
+      p1Desc.textContent = 'सूर्य, ग्रह आ उपग्रहक कक्षा देखू।';
+      p2Title.textContent = 'PJMC-01 अन्तरिक्ष उड़ान';
+      p2Desc.textContent = 'यान चलाउ, ग्रहक लग सँ गुजरू आ अभियान पूरा करू।';
+      p3Title.textContent = 'गणित आ भौतिकी';
+      p3Desc.textContent = 'ग्रहक आकार, दूरी आ कक्षाक गतिमे सम्बन्ध बुझू।';
+    } else if (isHi) {
       if (taglineEl) taglineEl.textContent = BRAND.taglineHi;
       if (descEl) descEl.textContent = BRAND.aboutDescHi;
       if (p1Title) p1Title.textContent = 'सौरमंडल अन्वेषण';

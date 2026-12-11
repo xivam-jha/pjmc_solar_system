@@ -2,6 +2,7 @@ import { getAuthenticatedStudent, requestStudentRecords } from './StudentAuth.js
 import { CHALLENGE_LESSONS } from './ChallengeCatalog.js';
 import { MISSIONS } from './Missions.js';
 import { FLIGHT_SKINS, cleanFlightRecord } from './FlightRewards.js';
+import { missions as scienceMissions } from '../science/catalog.js';
 const STORAGE_KEY = 'pjmc_space_pilot_v1';
 export const LESSONS = {
   mission_01: {
@@ -31,7 +32,7 @@ export class StudentProgress {
   constructor() {
     this.student = getAuthenticatedStudent();
     this.storageKey = this.student ? `${STORAGE_KEY}:student:${this.student.id}` : STORAGE_KEY;
-    this.data = { name: 'Pilot', badges: {}, pending: {}, photos: [], color: '#e8ecf1', skin: null, trainingSeen: false, trainingDone: false, flights: {} };
+    this.data = { name: 'Pilot', badges: {}, pending: {}, photos: [], color: '#e8ecf1', skin: null, trainingSeen: false, trainingDone: false, flights: {}, science: {} };
     try {
       const saved = JSON.parse(localStorage.getItem(this.storageKey));
       if (saved && typeof saved === 'object') {
@@ -40,6 +41,9 @@ export class StudentProgress {
         this.data.pending = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.pending?.[id]).map(id => [id, true]));
         this.data.photos = Array.isArray(saved.photos) ? saved.photos.filter(p => typeof p?.image === 'string' && p.image.startsWith('data:image/jpeg;base64,') && typeof p.title === 'string').slice(-8) : [];
         if (['#e8ecf1', '#f4b942', '#ad8cff'].includes(saved.color)) this.data.color = saved.color;
+        for (const id of Object.keys(scienceMissions)) {
+          if (saved.science?.[id] === true) this.data.science[id] = true;
+        }
         this.data.trainingSeen = saved.trainingSeen === true;
         this.data.trainingDone = saved.trainingDone === true;
         if (FLIGHT_SKINS.some(s => s.id === saved.skin && this.data.badges[s.mission])) this.data.skin = saved.skin;
@@ -70,6 +74,11 @@ export class StudentProgress {
     this.data.flights[id] = { last, best: personalBest ? last : previous };
     const saved = this.save();
     return { ...last, personalBest, saved };
+  }
+  completeScience(id) {
+    if (!Object.hasOwn(scienceMissions,id)) return false;
+    this.data.science[id] = true;
+    return this.save();
   }
   finishTraining(completed = true) {
     this.data.trainingSeen = true;

@@ -49,7 +49,9 @@ const HI = {
   'ℹ️ ABOUT': 'ℹ️ परिचय',
 };
 
-const translate = (text, lang) => (lang === 'hi' ? HI[text] || text : text);
+import { nextLanguage, word } from '../science/language.js';
+const MAI = { ...HI, SEARCH:'ग्रह ताकू…', 'FREE CAM':'मुक्त कैमरा', 'RESET VIEW':'मूल दृश्य', BODIES:'ग्रह आ उपग्रह', 'TRUE SCALE':'वास्तविक माप', '● NOW':'● एखन', 'REAL TIME':'वर्तमान समय', '1 HR/S':'1 घंटा/से', 'SIMULATED TIME':'सिमुलेशन समय' };
+const translate = (text, lang) => word(lang,text,HI[text] || text,MAI[text] || text);
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -136,8 +138,10 @@ export function createHUD(app, bodyList) {
   const aboutBtn = button('ℹ️ ABOUT', 'action-btn about-btn', () => app.onOpenAbout?.());
 
   const langBtn = button('हिंदी', 'action-btn language-btn', () => {
-    lang = lang === 'en' ? 'hi' : 'en';
-    langBtn.textContent = lang === 'en' ? 'हिंदी' : 'English';
+    lang = nextLanguage(lang);
+    document.documentElement.lang = lang;
+    try { localStorage.setItem('pjmc_language',lang); } catch {}
+    langBtn.textContent = word(lang,'हिन्दी','मैथिली','English');
     renderText();
     app.onLanguageChange?.(lang);
   });
@@ -253,7 +257,7 @@ export function createHUD(app, bodyList) {
     freeBtn.textContent = translate('FREE CAM', lang);
     resetBtn.textContent = translate('RESET VIEW', lang);
     appearance.setAttribute('aria-label', lang === 'hi' ? 'ऐप की थीम' : 'App appearance');
-    const themeNames = lang === 'hi' ? ['सिस्टम डिफ़ॉल्ट', 'लाइट', 'डार्क'] : ['System default', 'Light', 'Dark'];
+    const themeNames = lang === 'mai' ? ['सिस्टम अनुसार', 'उज्जर', 'गाढ़'] : lang === 'hi' ? ['सिस्टम डिफ़ॉल्ट', 'लाइट', 'डार्क'] : ['System default', 'Light', 'Dark'];
     Array.from(appearance.options).forEach((option, i) => { option.text = themeNames[i]; });
     aboutBtn.textContent = translate('ℹ️ ABOUT', lang);
     exploreBtn.textContent = translate('🚀 EXPLORE SPACE', lang);
@@ -288,6 +292,13 @@ export function createHUD(app, bodyList) {
     qualityBtn.classList.toggle('active', currentQualityMode === 'ultra');
   }
 
+  try {
+    const saved = localStorage.getItem('pjmc_language');
+    if (['en','hi','mai'].includes(saved)) lang = saved;
+  } catch {}
+  document.documentElement.lang = lang;
+  langBtn.textContent = word(lang,'हिन्दी','मैथिली','English');
+  renderText();
   return {
     setVisible(visible) {
       hud.style.display = visible ? '' : 'none';
@@ -298,7 +309,8 @@ export function createHUD(app, bodyList) {
       currentQualityTier = tier;
       updateQualityLabel();
     },
-    setDate(text) {
+    setDate(text, live) {
+      dateLabel.textContent = live ? word(lang,'NOW (IST)','अभी (IST)','एखन (IST)') : word(lang,'SIMULATED TIME','सिमुलेशन समय','सिमुलेशन समय');
       dateEl.textContent = text;
     },
     setPlaying(playing) {

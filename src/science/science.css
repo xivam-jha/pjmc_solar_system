@@ -1,0 +1,132 @@
+.science-lab {
+  inset: 0;
+  box-sizing: border-box;
+  margin: auto;
+  width: min(800px, 96vw);
+  max-height: 94dvh;
+  overflow: auto;
+  padding: clamp(12px, 2vw, 22px);
+  color: #f2f5f8;
+  background: #172738;
+  border: 1px solid #62788c;
+  border-radius: 16px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+}
+.science-lab::backdrop {
+  background: #08121dec;
+}
+.science-lab header,
+.science-lab footer,
+.science-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.science-lab header {
+  justify-content: space-between;
+}
+.science-lab h2 {
+  font: 650 21px system-ui;
+  margin: 0;
+}
+.science-lab p {
+  margin: 9px 0;
+}
+.science-lab canvas {
+  width: 100%;
+  height: clamp(135px, 34dvh, 330px);
+  display: block;
+  border-radius: 9px;
+}
+.science-lab output {
+  font-variant-numeric: tabular-nums;
+}
+.science-readout {
+  display: block;
+  font: 550 14px/1.6 system-ui;
+  min-height: 1.5em;
+  margin: 6px 0;
+  color: #bce9ef;
+}
+.science-lab button,
+.science-lab select,
+.science-choice {
+  background: #233c50;
+  border: 1px solid #607d91;
+  color: #f0f5ff;
+  border-radius: 8px;
+  padding: 8px 11px;
+  font: inherit;
+  min-height: 42px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.science-actions button {
+  touch-action: none;
+  user-select: none;
+}
+.science-actions button:active {
+  background: #436581;
+}
+.science-actions input[type="range"] {
+  flex: 1;
+  min-width: 100px;
+}
+.science-lab footer {
+  border-top: 1px solid #4b616f;
+  padding-top: 8px;
+}
+.science-lab a {
+  color: #bfe1ff;
+}
+.science-lab [role="status"] {
+  color: #ffdc9a;
+}
+.science-choice {
+  font-size: 14px;
+  text-align: left;
+  min-height: 52px;
+}
+.science-picker {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  grid-column: 1/-1;
+}
+.science-picker fieldset {
+  border: 1px solid #737f8b;
+  border-radius: 9px;
+  padding: 9px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.science-picker[hidden],
+.mission-brief[hidden] {
+  display: none;
+}
+.science-stick {
+  display: grid;
+  place-items: center;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 2px solid #7896a6;
+  background: radial-gradient(
+    circle,
+    #6b8799 0 20%,
+    #273e53 24% 62%,
+    #3f5967 65%
+  );
+  color: #f2f6ff;
+  font-size: 18px;
+  touch-action: none;
+  user-select: none;
+}
+html .pjmc-modal-footer [hidden] {
+  display: none;
+}

@@ -28,6 +28,8 @@
  *   - Esc: Pause
  */
 
+import { language, word } from '../science/language.js';
+
 export class FlightControls {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
@@ -320,19 +322,24 @@ export class FlightControls {
     const levBottom = this.leverBase.querySelector('#pjmc-lever-label-bottom');
     const levCenter = this.leverBase.querySelector('#pjmc-lever-center-text');
 
-    if (this.settings.leverRole === 'throttle') {
-      if (joyUp) { joyUp.textContent = '▲ UPER'; joyUp.className = 'pjmc-joy-dir dir-uper'; }
-      if (joyDown) { joyDown.textContent = '▼ NICHE'; joyDown.className = 'pjmc-joy-dir dir-niche'; }
-      if (levTop) { levTop.textContent = '▲ AAGE'; levTop.className = 'pjmc-lever-dir dir-aage'; }
-      if (levBottom) { levBottom.textContent = '▼ PICHE'; levBottom.className = 'pjmc-lever-dir dir-piche'; }
-      if (levCenter) levCenter.textContent = '— 0 STOP —';
-    } else {
-      if (joyUp) { joyUp.textContent = '▲ AAGE'; joyUp.className = 'pjmc-joy-dir dir-aage'; }
-      if (joyDown) { joyDown.textContent = '▼ PICHE'; joyDown.className = 'pjmc-joy-dir dir-piche'; }
-      if (levTop) { levTop.textContent = '▲ UPER'; levTop.className = 'pjmc-lever-dir dir-uper'; }
-      if (levBottom) { levBottom.textContent = '▼ NICHE'; levBottom.className = 'pjmc-lever-dir dir-niche'; }
-      if (levCenter) levCenter.textContent = '— LEVEL —';
-    }
+    const t = (...labels) => word(language(), ...labels);
+    const up = t('UP','ऊपर','ऊपर'), down = t('DOWN','नीचे','नीचाँ');
+    const forward = t('FORWARD','आगे','आगाँ'), back = t('BACK','पीछे','पाछाँ');
+    const throttle = this.settings.leverRole === 'throttle';
+    const setDirection = (element, className, text) => {
+      if (element) { element.className = className; element.textContent = text; }
+    };
+    setDirection(joyUp, 'pjmc-joy-dir dir-'+(throttle?'uper':'aage'), '▲ '+(throttle?up:forward));
+    setDirection(joyDown, 'pjmc-joy-dir dir-'+(throttle?'niche':'piche'), '▼ '+(throttle?down:back));
+    setDirection(levTop, 'pjmc-lever-dir dir-'+(throttle?'aage':'uper'), '▲ '+(throttle?forward:up));
+    setDirection(levBottom, 'pjmc-lever-dir dir-'+(throttle?'piche':'niche'), '▼ '+(throttle?back:down));
+    if (levCenter) levCenter.textContent = throttle ? t('0 STOP','0 विराम','0 विराम') : t('LEVEL','समतल','समतल');
+    this.joystickBase.querySelector('.dir-left').textContent = '◄ '+t('LEFT','बाएँ','बाम');
+    this.joystickBase.querySelector('.dir-right').textContent = t('RIGHT','दाएँ','दहिन')+' ►';
+    this.accelerateBtn.querySelector('.action-label').textContent = t('SPEED +','गति +','गति +');
+    this.brakeBtn.querySelector('.action-label').textContent = t('BRAKE','ब्रेक','ब्रेक');
+    this.accelerateBtn.setAttribute('aria-label',t('Increase speed','गति बढ़ाएँ','गति बढ़ाउ'));
+    this.brakeBtn.setAttribute('aria-label',t('Brake','ब्रेक','ब्रेक'));
   }
 
   #bindEvents() {
@@ -772,6 +779,7 @@ export class FlightControls {
   }
 
   enable() {
+    this.applyControlLabels();
     this.enabled = true;
     this.root.style.display = 'block';
     this.root.classList.remove('hidden');

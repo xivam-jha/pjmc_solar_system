@@ -104,7 +104,7 @@ function createCleanBrandTexture() {
   if (typeof document === 'undefined') return null;
   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
   const ctx=canvas.getContext('2d');if(!ctx)return null;
-  ctx.clearRect(0,0,1024,256);ctx.fillStyle='#202631';ctx.font='900 205px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PJMC',512,135);
+  ctx.clearRect(0,0,1024,256);ctx.fillStyle='#142844';ctx.font='900 205px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#f4f7fb';ctx.lineJoin='round';ctx.lineWidth=15;ctx.strokeText('PJMC',512,135);ctx.fillText('PJMC',512,135);
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
 }
 function createCleanBrandGeometry(profile,side) {
@@ -119,6 +119,8 @@ function createCleanBrandGeometry(profile,side) {
   }
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
 }
+
+import { attachFlag } from './IndianFlag.js';
 
 export class Rocket {
   constructor() {
@@ -149,6 +151,8 @@ export class Rocket {
     this.boostRecharge = 18;
 
     this.#buildMesh();
+    this.animateFlag = attachFlag(this.model);
+    this.animateFlag(0, 0);
   }
 
   setPaint(color) {
@@ -277,6 +281,32 @@ export class Rocket {
     const texture = createCleanBrandTexture();
     if(texture) {
       const decalMat=new THREE.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.05,roughness:.48,metalness:.1,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+      const top = add('PJMC dorsal marking',new THREE.PlaneGeometry(1.28,.32,20,4),decalMat,0,0,-.49);
+      const vertices = top.geometry.attributes.position;
+      for (let i=0;i<vertices.count;i++) {
+        const x = vertices.getX(i), z = vertices.getY(i);
+        const localZ = z + top.position.z;
+        const hullHeight = .78 * Math.sqrt(1 - x*x);
+        const spineHeight = .67 + .22 * Math.sqrt(Math.max(0, 1 - (x/.34)**2 - ((localZ+.84)/1.05)**2));
+        vertices.setXYZ(i,-x,Math.max(hullHeight,spineHeight)+.025,z);
+      }
+      top.geometry.computeVertexNormals();
+      // The pearl wing panel also faces the chase camera outside the tail's silhouette.
+      const wingMark = add('PJMC upper wing marking', new THREE.PlaneGeometry(1.34,.39,16,4), decalMat);
+      const wingVertices = wingMark.geometry.attributes.position;
+      for (let i=0;i<wingVertices.count;i++) {
+        const span = 1.75 - wingVertices.getX(i);
+        const mix = (span - 1.02) / (2.46 - 1.02);
+        const front = .60 - 1.28 * mix, rearEdge = -1.87 - .21 * mix;
+        const ridge = front * .64 + rearEdge * .36;
+        const z = -.88 + wingVertices.getY(i);
+        const section = z > ridge ? (front-z)/(front-ridge) : (z-rearEdge)/(ridge-rearEdge);
+        const height = -.11 + .07 * mix + (.16 - .07 * mix) * section;
+        wingVertices.setXYZ(i, span, height + .016, z);
+      }
+      wingMark.geometry.computeVertexNormals();
+      const rear = add('PJMC rear marking',new THREE.PlaneGeometry(.80,.20),decalMat,0,.18,-2.67);
+      rear.rotation.y = Math.PI;
       for(const side of [-1,1]) add('PJMC side marking '+side,createCleanBrandGeometry(profile,side),decalMat);
     }
     this.flameMaterial = new THREE.ShaderMaterial({
@@ -328,7 +358,8 @@ export class Rocket {
   /* Animation, Engine Flames & Shader Updates                          */
   /* ------------------------------------------------------------------ */
 
-  update(dt, powerOrInput = 0.0, maybeBoost = 0.0, isBoostingFlag = false) {
+  update(dt, powerOrInput = 0.0, maybeBoost = 0.0, isBoostingFlag = false, speedRatio = 0) {
+    this.animateFlag(dt, speedRatio);
     let power = 0.0;
     let boostPower = 0.0;
     let boosting = false;

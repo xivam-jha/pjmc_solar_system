@@ -16,7 +16,7 @@ function elevation(x, z) {
 }
 
 export class MarsSurface {
-  constructor(canvas, leave, hindi) {
+  constructor(canvas, leave, lang) {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0xdca481);
     this.scene.fog = new THREE.FogExp2(0xce9070, .009);
@@ -60,11 +60,11 @@ export class MarsSurface {
     this.bar = document.createElement('div');
     this.bar.className = 'surface-controls';
     const label = document.createElement('span');
-    label.textContent = hindi ? 'मंगल · मॉडल सतह' : 'Mars · terrain model';
+    label.textContent = lang === 'mai' ? 'मंगल · सतहक मॉडल' : lang === 'hi' ? 'मंगल · मॉडल सतह' : 'Mars · terrain model';
     const back = document.createElement('button');
-    back.textContent = hindi ? '↩ सौरमंडल' : '↩ Solar system';
+    back.textContent = lang !== 'en' ? '↩ सौरमंडल' : '↩ Solar system';
     const step = document.createElement('button');
-    step.textContent = hindi ? '↑ आगे बढ़ें' : '↑ Move forward';
+    step.textContent = lang === 'mai' ? '↑ आगाँ बढ़ू' : lang === 'hi' ? '↑ आगे बढ़ें' : '↑ Move forward';
     step.onclick = () => { this.distance = 5; };
     back.onclick = leave;
     this.bar.append(label, step, back);
