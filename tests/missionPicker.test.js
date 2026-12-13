@@ -34,16 +34,16 @@ for (const [index, lang] of ['en','hi','mai'].entries()) {
   });
 }
 
-// Exercise the real HUD and styles without loading WebGL, a server or student data.
-test('Mission interactions and responsive layout in Chrome', { timeout: 60000 }, async t => {
+// Run the actual HUD and styles with a fresh profile and no server or student data.
+async function checkBrowser(t, fixture, sizes, flags) {
   const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/chromium',
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
   if (!chrome || process.getuid?.() === 0) return t.skip('Needs a local Chrome installation and non-root user');
   const dir = mkdtempSync(join(tmpdir(), 'pjmc-ui-'));
   try {
-    const entry = fileURLToPath(new URL('./fixtures/missionBrowser.js', import.meta.url));
+    const entry = fileURLToPath(new URL('./fixtures/' + fixture, import.meta.url));
     const result = await build({configFile:false, logLevel:'error', publicDir:false,
-      build:{write:false, lib:{entry, name:'PickerChecks', formats:['iife']}}});
+      build:{write:false, lib:{entry, name:'BrowserChecks', formats:['iife']}}});
     const output = [result].flat().flatMap(r => r.output);
     const script = output.find(item => item.type === 'chunk');
     const style = output.find(item => item.fileName.endsWith('.css'));
@@ -53,7 +53,7 @@ test('Mission interactions and responsive layout in Chrome', { timeout: 60000 },
     // Desktop Chrome may enforce a minimum window width. Use an exact inner
     // viewport for each phone, independent of window decorations or the host OS.
     const page = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><body><script src="ui.js"></script>';
-    for (const [width,height] of [[360,662],[320,568],[360,800],[568,320],[844,390],[1280,900]]) {
+    for (const [width,height] of sizes) {
       const size = width + 'x' + height;
       writeFileSync(file, `<!doctype html><meta charset="utf-8"><body>
         <iframe width="${width}" height="${height}" srcdoc='${page}'></iframe>
@@ -65,7 +65,7 @@ test('Mission interactions and responsive layout in Chrome', { timeout: 60000 },
             document.body.textContent = result.textContent;
           };
         </script>`);
-      const html = execFileSync(chrome, ['--headless','--disable-gpu','--no-first-run',
+      const html = execFileSync(chrome, ['--headless',...flags,'--no-first-run',
         '--user-data-dir=' + join(dir, 'profile'), '--window-size=1350,1050', '--dump-dom',
         pathToFileURL(file).href], {encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']});
       assert.ok(html.includes('data-check="passed"'), size + ' ' + html.slice(-550));
@@ -73,4 +73,12 @@ test('Mission interactions and responsive layout in Chrome', { timeout: 60000 },
   } finally {
     rmSync(dir, { recursive:true, force:true, maxRetries:3 });
   }
-});
+}
+
+test('Mission interactions and responsive layout in Chrome', { timeout: 60000 }, t =>
+  checkBrowser(t, 'missionBrowser.js', [[360,662],[320,568],[360,800],[568,320],[844,390],[1280,900]],
+    ['--disable-gpu']));
+
+test('Planet light header, localization and WebGL day/night pixels in Chrome', { timeout: 60000 }, t =>
+  checkBrowser(t, 'planetLighting.js', [[320,568],[375,690],[1280,900]],
+    ['--use-gl=angle','--use-angle=swiftshader']));

@@ -100,3 +100,46 @@ html .pjmc-explorer-ui .student-flight-tip:empty {display:none;}
 }
 .repair-drone-marker small {display:block;color:var(--muted);font-size:10px;}
 .repair-drone-marker[hidden], .drone-reserve[hidden] {display:none;}
+
+/* Night-side inspection stays outside the collapsible controls. */
+html .hud .top-bar .planet-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  margin-inline-start: 8px;
+  padding: 6px 11px;
+  border: 1px solid var(--edge);
+  border-radius: 13px;
+  font: 600 12px/1.3 system-ui, sans-serif;
+  letter-spacing: normal;
+  touch-action: manipulation;
+}
+html .hud .top-bar .planet-light-label { color: inherit; }
+html .hud .top-bar .planet-light[aria-pressed="true"] {
+  border-color: var(--brand);
+  color: var(--action);
+  box-shadow: inset 0 0 0 1px var(--brand), var(--relief);
+}
+.planet-light .planet-rays { opacity: 0; }
+.planet-light[aria-pressed="true"] .planet-rays { opacity: 1; }
+.planet-light[aria-pressed="true"] .planet-shadow { opacity: 0; }
+.planet-light[aria-pressed="true"] circle { fill: #ffc554; }
+html .hud .top-bar .planet-light:focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  html .hud .top-bar .pjmc-app-title {
+    width: calc(100% - 54px);
+    max-width: none;
+    justify-content: space-between;
+  }
+  html .hud .top-bar .planet-light { margin: 0; padding: 6px 8px; }
+}
+@media (max-width: 319px) {
+  html .hud .top-bar .planet-light-label { display: none; }
+}

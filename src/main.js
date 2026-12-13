@@ -27,6 +27,7 @@ import {
 import { createTextureSet } from './textures/proceduralTextures.js';
 import { Sun } from './objects/Sun.js';
 import { Planet } from './objects/Planet.js';
+import { createNightSideLight } from './objects/NightSideLight.js';
 import { createStarfield } from './objects/Starfield.js';
 import { AsteroidBelt } from './objects/AsteroidBelt.js';
 import { createConstellationText } from './objects/ConstellationText.js';
@@ -1287,6 +1288,7 @@ async function init() {
   const hud = createHUD(
 
     {
+      onNightSideLight: createNightSideLight(planets),
 
       onSelectBody: (id) =>
 

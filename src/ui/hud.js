@@ -95,6 +95,35 @@ export function createHUD(app, bodyList) {
   const titleMain = title.querySelector('#pjmc-title-main');
   const titleSub = title.querySelector('#pjmc-title-sub');
 
+  // Always reachable beside the mobile menu. This is a viewing aid, not a
+  // saved preference or a change to the interface's light/dark theme.
+  let nightLight = false;
+  const lightBtn = button('', 'planet-light', () => {
+    nightLight = !nightLight;
+    renderLight();
+    app.onNightSideLight?.(nightLight);
+  });
+  lightBtn.innerHTML = `
+    <svg viewBox="0 0 24 24" width="23" height="23" fill="none"
+         stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="7"/>
+      <path class="planet-shadow" d="M12 5a7 7 0 0 0 0 14Z" fill="currentColor" stroke="none"/>
+      <path class="planet-rays" d="M12 1v1.6M12 21.4V23M1 12h1.6M21.4 12H23M4.2 4.2l1.2 1.2m13.2 13.2 1.2 1.2M4.2 19.8l1.2-1.2M18.6 5.4l1.2-1.2"/>
+    </svg>`;
+  const lightLabel = el('span', 'planet-light-label');
+  lightBtn.append(lightLabel);
+  title.append(lightBtn);
+
+  function renderLight() {
+    lightLabel.textContent = word(lang, 'Planet light', 'ग्रह की रोशनी', 'ग्रहक इजोत');
+    lightBtn.setAttribute('aria-pressed', String(nightLight));
+    lightBtn.setAttribute('aria-label', word(lang, 'Light up the night side of planets',
+      'ग्रहों के अँधेरे हिस्से को रोशन करें', 'ग्रहक अन्हार भागमे इजोत करू'));
+    lightBtn.title = nightLight
+      ? word(lang, 'Restore natural lighting', 'प्राकृतिक रोशनी पर लौटें', 'प्राकृतिक इजोत पर लौटू')
+      : lightBtn.getAttribute('aria-label');
+  }
+
   // 2. View Controls
   const viewControls = el('div', 'view-controls');
   viewControls.id = 'universe-view-controls';
@@ -248,6 +277,7 @@ export function createHUD(app, bodyList) {
   }
 
   function renderText() {
+    renderLight();
     if (titleMain) titleMain.textContent = translate('SOLAR SYSTEM', lang);
     if (titleSub) titleSub.textContent = translate('EXPLORER', lang);
     vizBtn.textContent = translate('VISUALIZATION', lang);
@@ -303,6 +333,8 @@ export function createHUD(app, bodyList) {
     setVisible(visible) {
       hud.style.display = visible ? '' : 'none';
       if (!visible) setMobileMenu(false);
+      // Keep flight and surface modes in natural light, then restore this view.
+      if (nightLight) app.onNightSideLight?.(visible);
     },
     setQuality(mode, tier) {
       currentQualityMode = mode;
