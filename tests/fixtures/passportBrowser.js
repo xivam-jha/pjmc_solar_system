@@ -57,16 +57,68 @@ function run() {
     pilot.value = 'New pilot';
     pilot.dispatchEvent(new Event('input'));
     check(!p.data.passport.signPhotos, 'name opt-in survived pilot edit');
+    // Run the real intro and flight loop at the viewport's actual aspect.
+    camera.aspect = innerWidth/innerHeight;
+    camera.updateProjectionMatrix();
+    const engine = [];
+    const sound = game.audio.playEngineThrottle.bind(game.audio);
+    game.audio.playEngineThrottle = (power,boost) => { engine.push(power); sound(power,boost); };
+    const original = game.rocket.teleport.bind(game.rocket);
+    let jumps = 0;
+    game.rocket.teleport = (...args) => { jumps++; original(...args); };
     game.startLaunchForMission('mission_01');
     check(game.state==='LAUNCHING','intro did not start');
     for(let i=0;i<40;i++) game.update(.1);
     check(game.launchSeq.vapour.visible && game.missions.elapsedSeconds===0,'vapour or timer');
     const skip = get('.pjmc-skip-intro-btn'), rect=skip.getBoundingClientRect();
     check(document.elementFromPoint(rect.left+8,rect.top+8)===skip,'covered skip');
-    if (innerWidth >= 1000) {
-      for (let i=0;i<51 && game.state==='LAUNCHING'; i++) game.update(.1);
-    } else skip.click();
-    check(game.state==='FLYING' && !game.launchSeq.gantryGroup.visible,'countdown or skip to flight');
+    const route = game.missions.route;
+    const dt = innerWidth===320 ? 1/30 : innerWidth===568 ? .1 : 1/60;
+    let lastFrame, lastCamera;
+    for (let i=0;i<310 && game.state==='LAUNCHING';i++) {
+      lastFrame = game.rocket.position.clone();
+      lastCamera = camera.position.clone();
+      game.update(dt);
+      check(game.rocket.position.distanceTo(lastFrame)<45*dt,'rocket cut');
+      check(game.missions.elapsedSeconds===0 && !game.missions.activeWaypointIndex,'intro scored');
+      if (game.launchSeq.elapsed>5.05) check(game.rocket.rightFlame.visible && engine.at(-1)>0,'engine dropped');
+    }
+    check(jumps===0 && game.state==='FLYING' && !game.launchSeq.gantryGroup.visible,'continuous flight');
+    check(game.flightSpeed>0 && game.velocity.length()>0 && game.controls.enabled,'moving controls');
+    check(game.rocket.position.distanceTo(lastFrame)<4*dt && camera.position.distanceTo(lastCamera)<9*dt,'handover cut');
+    check(game.missions.route===route && route[0].equals(game.missions.checkpointMeshes[0].position),'route reset');
+    const handover=game.rocket.position.clone(), chase=camera.position.clone();
+    check(game.rocket.getForwardVector().dot(route[0].clone().sub(handover).normalize())>.99999,'first Gold alignment');
+    game.update(dt);
+    check(game.rocket.position.distanceTo(handover)>0 && game.flightSpeed>0 && game.rocket.leftFlame.visible,'first flight frame');
+    check(engine.length>1 && engine.every(p=>p>0),'interrupted engine request');
+    check(camera.position.distanceTo(chase)<6*dt,'chase cut');
+    game.pauseFlight();
+    check(!game.controls.enabled,'paused');
+    game.resumeFlight();
+    game.controls.input.brake=true;
+    const initialSpeed=game.flightSpeed;
+    game.update(dt);
+    check(game.flightSpeed<initialSpeed && game.departureTime===0,'brake override');
+    game.controls.input.brake=false;
+    game.update(dt);
+    check(game.requestedThrottle===0,'brake reactivated power');
+
+    // Explicit Skip and replay share the normal departure endpoint.
+    game.seenLaunch=false;
+    game.startLaunchForMission('mission_01');
+    game.update(.1);
+    skip.click();
+    check(game.state==='FLYING' && game.rocket.position.distanceTo(handover)<1e-6,'skip mismatch');
+    check(game.flightSpeed>0 && game.rocket.rightFlame.visible && !game.launchSeq.gantryGroup.visible,'skip engine');
+    game.controls.input.accelerate=true;
+    game.update(dt);
+    check(game.flightSpeed>initialSpeed && game.departureTime===0,'accelerator override');
+    for(let i=0;i<160 && !game.missions.activeWaypointIndex;i++) game.update(dt);
+    check(game.missions.activeWaypointIndex===1,'fly straight through first Gold');
+    game.restartMission();
+    check(game.state==='FLYING' && game.rocket.position.distanceTo(handover)<1e-6,'replay mismatch');
+    check(!game.missions.activeWaypointIndex && !game.missions.elapsedSeconds,'replay progress');
     game.hud.setCockpitMode(true);
     check(get('.cockpit-pilot').textContent===p.data.name,'cockpit pilot');
     game.hud.setCockpitMode(false);

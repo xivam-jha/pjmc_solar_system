@@ -333,7 +333,21 @@ export class MissionManager {
     }
   }
 
-  update(dt, rocketPos) {
+  // Render the real checkpoints during the camera move. Do not call update()
+  // here: the student cannot earn Gold or consume mission time before control.
+  previewDeparture(reveal, cameraPosition) {
+    for (const mesh of this.checkpointMeshes) {
+      mesh.visible = reveal > 0;
+      if (!mesh.visible) continue;
+      const {worldPos,index} = mesh.userData;
+      this.computeWaypointPosition(index, worldPos);
+      mesh.position.copy(worldPos);
+      mesh.scale.setScalar(reveal);
+      if (index === 0) mesh.lookAt(cameraPosition);
+    }
+  }
+
+  update(dt, rocketPos, cameraPosition) {
     this.pulseTime += dt;
     this.elapsedSeconds += dt;
 
@@ -369,7 +383,9 @@ export class MissionManager {
       mesh.position.copy(pos);
 
       // Rotate ring slowly for sci-fi look
-      mesh.rotation.y += dt * 0.8;
+      if (cameraPosition && i === 0 && this.activeMission.id === 'mission_01') {
+        mesh.lookAt(cameraPosition);
+      } else mesh.rotation.y += dt * 0.8;
       mesh.rotation.z = Math.sin(this.pulseTime * .7 + i) * .12;
 
       const isActive = i === currentIdx;

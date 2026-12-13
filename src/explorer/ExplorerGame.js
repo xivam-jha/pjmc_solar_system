@@ -15,6 +15,7 @@ import { ChallengeManager } from './ChallengeManager.js';
 import { Rocket } from './Rocket.js';
 import { FlightControls } from './FlightControls.js';
 import { AudioSystem } from './AudioSystem.js';
+import { chaseOffset, chaseTarget } from './LunarDeparture.js';
 import { LaunchSequence } from './LaunchSequence.js';
 import { MissionManager, MISSIONS } from './Missions.js';
 import { StudentProgress } from './StudentProgress.js';
@@ -337,8 +338,9 @@ export class ExplorerGame {
 
     this.hud.root.append(this.controls.settingsModal);
 
-    this.launchSeq = new LaunchSequence(this.scene, this.camera, this.rocket);
-    this.launchSeq.sound = this.audio;
+    this.launchSeq = new LaunchSequence(this.scene, this.camera, this.rocket, this.audio);
+    this.departureTime = 0;
+    this.departurePower = 0;
 
     // ==============================================
     // FLIGHT PHYSICS
@@ -884,7 +886,31 @@ export class ExplorerGame {
     this.moonFlag = null;
     this.createRover();
 
-    // Start above the solar system.
+    if (missionId === 'mission_01') {
+      const immediate = this.seenLaunch ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      this.seenLaunch = true;
+      this.state = GAME_STATE.LAUNCHING;
+      this.controls.hide();
+      this.hud.hide();
+      this.setCockpitMode(false);
+      this.rocket.setVisualBank(0);
+      if (this.warpPoints) this.warpPoints.visible = false;
+      this.camera.near = .12;
+      this.camera.updateProjectionMatrix();
+      this.launchSeq.start({
+        earth: this.missions.getPlanetWorldPos('earth', new THREE.Vector3()),
+        radius: this.planetRegistry.get('earth').body.radiusWorld,
+        moon: this.missions.getPlanetWorldPos('moon', new THREE.Vector3()),
+        missions: this.missions,
+        cruiseSpeed: this.maxCruiseSpeed,
+        immediate,
+        onFlight: departure => this.startSpaceFlight(null, null, departure),
+      });
+      return;
+    }
+
+    // Other missions keep their existing safe starts and challenge layouts.
 
     const start =
       safeAboveSystem(this.planetRegistry);
@@ -912,66 +938,32 @@ export class ExplorerGame {
       );
     }
 
-    const fly = () => {
-      // The cinematic must never change the course, elapsed time or checkpoint.
-      this.rocket.teleport(start, target);
-      this.startSpaceFlight(start, this.rocket.quaternion.clone());
-    };
-    if (missionId === 'mission_01' && !this.seenLaunch &&
-        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      this.seenLaunch = true;
-      this.state = GAME_STATE.LAUNCHING;
-      this.controls.hide();
-      this.hud.hide();
-      this.camera.near = .04;
-      this.camera.updateProjectionMatrix();
-      this.launchSeq.start(this.missions.getPlanetWorldPos('earth', new THREE.Vector3()), fly, fly);
-      this.camera.up.copy(this.launchSeq.surfaceNormal);
-      return;
-    }
-    fly();
+    this.rocket.teleport(start, target);
+    this.startSpaceFlight(start, this.rocket.quaternion.clone());
   }
 
   // ================================================
   // START SPACE FLIGHT
   // ================================================
 
-  startSpaceFlight(startPos, startRot) {
-
+  startSpaceFlight(startPos, startRot, departure = null) {
     this.state = GAME_STATE.FLYING;
-
     this.camera.near = .12;
-
     this.camera.updateProjectionMatrix();
-
-    this.launchSeq.stop();
-
-    this.rocket.setPosition(
-      startPos.x,
-      startPos.y,
-      startPos.z
-    );
-
-    if (startRot) {
-
-      if (startRot.isQuaternion) {
-
-        this.rocket.quaternion.copy(startRot);
-
-      } else if (startRot.isEuler) {
-
-        this.rocket.rotation.copy(startRot);
-      }
+    if (!departure) {
+      this.launchSeq.stop();
+      this.rocket.position.copy(startPos);
+      if (startRot?.isQuaternion) this.rocket.quaternion.copy(startRot);
+      else if (startRot?.isEuler) this.rocket.rotation.copy(startRot);
     }
-
     this.rocket.setVisible(true);
 
-    this.flightSpeed = 0.0;
-
-    this.requestedThrottle = 0.0;
-
-    this.enginePower = 0.0;
-
+    // Inherit the end of powered flight. No second placement or reset frame.
+    this.flightSpeed = departure?.speed ?? 0;
+    this.departureTime = departure ? 1.5 : 0;
+    this.enginePower = this.flightSpeed / this.maxCruiseSpeed;
+    this.departurePower = this.enginePower;
+    this.requestedThrottle = this.enginePower;
     this.boostPower = 0.0;
 
     this.isBoosting = false;
@@ -985,20 +977,13 @@ export class ExplorerGame {
     this.visualBank = 0;
 
     this.rocket.setVisualBank(0);
-
-    this.velocity.set(0, 0, 0);
-
-    this.rocket.update(
-      0.016,
-      0.0,
-      0.0,
-      false
-    );
-
-    this.audio.playEngineThrottle(
-      0.0,
-      false
-    );
+    if (departure) {
+      this.velocity.copy(departure.forward).multiplyScalar(this.flightSpeed);
+    } else {
+      this.velocity.set(0, 0, 0);
+      this.rocket.update(.016,0,0,false);
+      this.audio.playEngineThrottle(0,false);
+    }
 
     this.freeLookYaw = 0.0;
 
@@ -1010,39 +995,24 @@ export class ExplorerGame {
 
     this.isFreeLooking = false;
 
-    const offset =
-      this.chaseOffset()
-        .applyQuaternion(this.rocket.quaternion);
-
-    this.camera.position.copy(
-      this.rocket.position
-    ).add(offset);
-
-    this.camCurrentPos.copy(
-      this.camera.position
-    );
-
-    const lookTarget =
-      new THREE.Vector3(
-        0,
-        0.15,
-        1.8
-      ).applyQuaternion(
-        this.rocket.quaternion
+    if (departure) {
+      // Keep the camera's world position and rotation; seed the existing
+      // follow smoothers with the exact last cinematic frame.
+      this.camCurrentPos.copy(this.camera.position);
+      this.camLookTarget.copy(departure.aim);
+      this.camUp.copy(this.camera.up);
+    } else {
+      this.camera.position.copy(this.rocket.position).add(
+        this.chaseOffset().applyQuaternion(this.rocket.quaternion)
       );
-
-    this.camLookTarget.copy(
-      this.rocket.position
-    ).add(lookTarget);
-
-    const rocketUp =
-      this.rocket.getUpVector(this.tempV2);
-
-    this.camUp.copy(rocketUp);
-
-    this.camera.up.copy(this.camUp);
-
-    this.camera.lookAt(this.camLookTarget);
+      this.camCurrentPos.copy(this.camera.position);
+      this.camLookTarget.copy(this.rocket.position).add(
+        chaseTarget().applyQuaternion(this.rocket.quaternion)
+      );
+      this.camUp.copy(this.rocket.getUpVector(this.tempV2));
+      this.camera.up.copy(this.camUp);
+      this.camera.lookAt(this.camLookTarget);
+    }
 
     this.controls.disable();
 
@@ -1072,7 +1042,7 @@ export class ExplorerGame {
       this.challenges.saveCheckpoint();
     }
 
-    this.missions.prepareRoute(
+    if (!departure) this.missions.prepareRoute(
 
       this.rocket.position,
 
@@ -1095,8 +1065,17 @@ export class ExplorerGame {
     );
 
     this.setCockpitMode(false);
+    if (departure) {
+      this.updateHUDAndNav(0, this.meteors, this.getSolarExposure());
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        for (const element of [this.controls.root, this.hud.telemetryEl, this.hud.navArrowEl]) {
+          element.animate?.([{opacity:0},{opacity:1}], {duration:550, easing:'ease-out'});
+        }
+      }
+    }
 
     if (this.warpPoints) {
+      this.warpPoints.material.opacity = 0;
 
       this.warpPoints.visible = true;
     }
@@ -1210,6 +1189,7 @@ export class ExplorerGame {
   // ================================================
 
   resetFlightMotion() {
+    this.departureTime = 0;
 
     this.flightSpeed = 0;
 
@@ -2878,12 +2858,7 @@ export class ExplorerGame {
       // CLASSIC MISSIONS
       // ============================================
 
-      this.missions.update(
-
-        dt,
-
-        this.rocket.position
-      );
+      this.missions.update(dt, this.rocket.position, this.camera.position);
 
       if (
         this.state !== GAME_STATE.FLYING
@@ -3076,16 +3051,13 @@ export class ExplorerGame {
     // THROTTLE
     // ==============================================
 
-    this.requestedThrottle =
-
-      input.thrust > 0.02
-
-        ? Math.min(
-            1.0,
-            input.thrust
-          )
-
-        : 0.0;
+    // Give a new pilot a short moving start. Either pedal takes priority
+    // immediately. Releasing it must never bring automatic thrust back.
+    if (input.brake || Math.abs(input.thrust) > .02 || input.boost) this.departureTime = 0;
+    const hold = THREE.MathUtils.smoothstep(this.departureTime,0,.65);
+    this.departureTime = Math.max(0,this.departureTime - dt);
+    this.requestedThrottle = input.thrust > .02 ? Math.min(1,input.thrust) :
+      hold * this.departurePower;
 
     this.enginePower = THREE.MathUtils.damp(
 
@@ -3551,6 +3523,7 @@ export class ExplorerGame {
 
         this.enginePower = 0;
 
+        this.departureTime = 0;
         recovered = true;
 
         this.meteors.previousRocket =
@@ -3661,22 +3634,7 @@ export class ExplorerGame {
   // ================================================
 
   chaseOffset() {
-
-    const back = Math.max(
-
-      3.4,
-
-      2.65 / this.camera.aspect
-    );
-
-    return new THREE.Vector3(
-
-      back * .22,
-
-      back * .62,
-
-      -back
-    );
+    return chaseOffset(this.camera.aspect);
   }
 
   // ================================================
@@ -3803,6 +3761,12 @@ export class ExplorerGame {
 
         this.isFreeLooking ? 18.0 : 7.5;
 
+      // Carry the dolly velocity into follow mode, then let damping take
+      // over. A stationary follow camera would make the ship lurch forward.
+      if (this.departureTime > 0 && !this.isFreeLooking) {
+        this.camCurrentPos.addScaledVector(this.velocity,
+          dt * THREE.MathUtils.smoothstep(this.departureTime,0,1.5));
+      }
       this.camCurrentPos.lerp(
 
         this.camTargetPos,
@@ -3827,26 +3791,9 @@ export class ExplorerGame {
         ) * 1.5
       );
 
-      const lookZ = THREE.MathUtils.lerp(
-
-        1.8,
-
-        0.25,
-
-        freeMag
-      );
-
-      const localLook =
-
-        new THREE.Vector3(
-          0,
-          0.15,
-          lookZ
-        )
-          .applyQuaternion(qFree)
-          .applyQuaternion(
-            this.rocket.quaternion
-          );
+      const localLook = chaseTarget();
+      localLook.z = THREE.MathUtils.lerp(localLook.z,.25,freeMag);
+      localLook.applyQuaternion(qFree).applyQuaternion(this.rocket.quaternion);
 
       this.camLookTarget.copy(
         this.rocket.position
@@ -4018,6 +3965,7 @@ export class ExplorerGame {
       return;
     }
 
+    this.camera.updateMatrixWorld();
     this.navScreenVec.copy(wpPos)
       .project(this.camera);
 
@@ -4044,6 +3992,12 @@ export class ExplorerGame {
       y = window.innerHeight - y;
     }
 
+    // Leave the front of the first PJMC Gold uncovered by its distance tag.
+    if (this.activeMission?.id === 'mission_01' && !progress.current && !isBehind) {
+      const depth = this.camera.position.distanceTo(wpPos);
+      const coinRadius = .78 * this.camera.projectionMatrix.elements[5] * window.innerHeight / (2*depth);
+      y += coinRadius + 23;
+    }
     const padding = 45;
 
     const clampedX = Math.max(

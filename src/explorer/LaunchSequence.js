@@ -1,28 +1,20 @@
-/**
- * PJMC Space Explorer — LaunchSequence.
- * Cinematic Earth rocket launchpad sequence: countdown 5 -> 4 -> 3 -> 2 -> 1 -> LIFTOFF!,
- * launch smoke/sparks, rocket liftoff into orbit, dynamic camera tracking,
- * and a prominent SKIP INTRO button.
- */
+/** Countdown and continuous departure from the PJMC launch pad. */
 
 import * as THREE from 'three';
 import { researchCentre, disposeModel } from '../objects/SpaceModels.js';
 import { language, word } from '../science/language.js';
 import { getMonogramSvg } from '../config/brand.js';
-import { audioSystem } from './AudioSystem.js';
+import { ASCENT, COUNTDOWN, LunarDeparture } from './LunarDeparture.js';
 
 export class LaunchSequence {
-  constructor(scene, camera, rocket, onComplete) {
+  constructor(scene, camera, rocket, sound) {
     this.scene = scene;
     this.camera = camera;
     this.rocket = rocket;
-    this.onComplete = onComplete;
-    this.sound = audioSystem;
-
+    this.sound = sound;
     this.active = false;
     this.elapsed = 0;
-    this.stage = 0; // 0=countdown, 1=liftoff, 2=ascent
-    this.countdownSeconds = 5;
+    this.padBasis = new THREE.Matrix4();
 
     this.#buildPlatform();
     this.#buildDOM();
@@ -80,6 +72,7 @@ export class LaunchSequence {
     const bridgeGeo = new THREE.BoxGeometry(0.28, 0.04, 0.1);
     const bridge = new THREE.Mesh(bridgeGeo, towerMat);
     bridge.position.set(-0.18, 1.05, 0);
+    this.bridge = bridge;
     this.gantryGroup.add(bridge);
 
     // 3. Launchpad Floodlights
@@ -127,209 +120,123 @@ export class LaunchSequence {
     document.body.append(this.overlay);
   }
 
-  /** Start launch countdown & liftoff on Earth */
-  start(earthPosition, onCompleteOrRadius, maybeSkip) {
+  start({ earth, radius, moon, missions, cruiseSpeed, onFlight, immediate = false }) {
+    this.path = new LunarDeparture(earth, radius, moon, missions);
+    this.missions = missions;
+    this.cruiseSpeed = cruiseSpeed;
+    this.onFlight = onFlight;
     this.active = true;
+    this.elapsed = 0;
+    this.rocket.setVisible(true);
     this.vapour.visible = false;
-    this.countdownEl.classList.remove('liftoff');
-    const t = (...words) => word(language(),...words);
+
+    if (immediate) {
+      this.skip();
+      return;
+    }
+
+    const t = (...words) => word(language(), ...words);
+    this.liftoff = t('Liftoff','प्रक्षेपण','प्रक्षेपण');
+    this.ascent = t('Towards the Moon','चाँद की ओर','चान दिस');
     this.skipBtn.textContent = t('Skip intro','आगे बढ़ें','आगाँ बढ़ू') + '  ↗';
     this.skipBtn.ariaLabel = this.skipBtn.textContent;
-    this.liftoff = t('Liftoff','प्रक्षेपण','प्रक्षेपण');
-    this.ascent = t('Entering orbit','कक्षा की ओर','कक्षा दिस');
-    this.elapsed = 0;
-    this.stage = 0;
-    this.countdownSeconds = 5;
-
-    let earthRadius = 2.16; // Explore mode Earth radius
-    if (typeof onCompleteOrRadius === 'function') {
-      this.onComplete = onCompleteOrRadius;
-      this.onSkip = maybeSkip;
-    } else if (typeof onCompleteOrRadius === 'number') {
-      earthRadius = Math.max(onCompleteOrRadius, 2.0);
-      if (typeof maybeSkip === 'function') this.onComplete = maybeSkip;
-    }
-    this.earthRadius = earthRadius;
-
-    // 1. Position launchpad on the SUNLIT surface of Earth
-    this.earthPos = earthPosition ? earthPosition.clone() : new THREE.Vector3(0, 0, 0);
-    const sunDir = new THREE.Vector3().subVectors(new THREE.Vector3(0, 0, 0), this.earthPos).normalize();
-    if (sunDir.lengthSq() < 0.1) sunDir.set(1, 0, 0);
-
-    // Sunlit launch site with ~25 deg latitude for beautiful horizon perspective
-    this.surfaceNormal = sunDir.clone()
-      .applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.35)
-      .add(new THREE.Vector3(0, 0.42, 0))
-      .normalize();
-
-    this.launchPos = this.earthPos.clone().addScaledVector(this.surfaceNormal, earthRadius);
-
-    // Surface tangents for smooth circular camera orbit
-    this.tangentX = new THREE.Vector3().crossVectors(this.surfaceNormal, new THREE.Vector3(0, 1, 0)).normalize();
-    if (this.tangentX.lengthSq() < 0.05) this.tangentX.set(1, 0, 0);
-    this.tangentZ = new THREE.Vector3().crossVectors(this.surfaceNormal, this.tangentX).normalize();
-
-    // Orient gantry cradle to sit naturally on Earth's spherical curve
-    this.gantryGroup.position.copy(this.launchPos);
-    this.gantryGroup.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.surfaceNormal);
-    this.gantryGroup.visible = true;
-
-    // Place rocket upright in launch cradle on Earth (+normal launch)
-    if (this.rocket) {
-      this.rocket.setVisible(true);
-      const rocketLaunchPos = this.launchPos.clone().addScaledVector(this.surfaceNormal, 0.42);
-      this.rocket.teleport(
-        rocketLaunchPos,
-        rocketLaunchPos.clone().addScaledVector(this.surfaceNormal, 10) // nose pointed out to space
-      );
-    }
-
-    // Initial cinematic camera angle looking up at the rocket with Earth curving below
-    const initCam = this.launchPos.clone()
-      .addScaledVector(this.tangentX, 2.4)
-      .addScaledVector(this.tangentZ, 1.5)
-      .addScaledVector(this.surfaceNormal, 0.85);
-    this.camera.position.copy(initCam);
-    if (this.rocket) {
-      this.camera.lookAt(this.rocket.root.position);
-    } else {
-      this.camera.lookAt(this.launchPos);
-    }
-
-    this.overlay.style.display = 'flex';
-    this.overlay.classList.remove('hidden');
-    this.overlay.classList.add('active');
-    this.countdownEl.textContent = '5';
+    this.skipBtn.disabled = false;
+    this.countdownSeconds = COUNTDOWN;
+    this.countdownEl.textContent = String(COUNTDOWN);
+    this.countdownEl.classList.remove('liftoff');
     this.statusEl.textContent = t('Countdown','उलटी गिनती','उलटा गिनती');
 
-    this.sound.playBeep(880, 0.18);
+    const { pad, normal, right, up } = this.path;
+    this.gantryGroup.position.copy(pad);
+    // Pad +Y is vertical. Keep the tower beside the belly, clear of the wings.
+    this.gantryGroup.quaternion.setFromRotationMatrix(this.padBasis.makeBasis(up,normal,right));
+    this.gantryGroup.visible = true;
+    this.overlay.classList.remove('hidden');
+    this.overlay.classList.add('active');
+    this.overlay.style.display = 'flex';
+    this.frame(0);
+    this.sound.playBeep(880,.18);
   }
 
   update(dt) {
     if (!this.active) return;
-    this.elapsed += dt;
-    const time = this.elapsed - 3.3;
-    this.vapour.visible = time > 0 && time < 3.5;
-    if (this.vapour.visible) {
-      const positions = this.vapour.geometry.attributes.position;
-      for (let i=0;i<positions.count;i++) {
-        const age = (time*.74+i*.387)%1, angle = i*2.4;
-        const r = .18 + age*(time<1.7 ? .52 : 1.15);
-        positions.setXYZ(i,r*Math.cos(angle),.07+age*age*.4,r*Math.sin(angle));
-      }
-      positions.needsUpdate = true;
-      this.vapour.material.opacity = Math.min(.68,time*.5,(3.5-time)*.55);
-    }
-
-    // Stage 0: 5-second countdown with orbital camera sweep
-    if (this.stage === 0) {
-      const remaining = Math.max(0, Math.ceil(5 - this.elapsed));
-      if (remaining !== this.countdownSeconds && remaining > 0) {
-        this.countdownSeconds = remaining;
-        this.countdownEl.textContent = String(remaining);
-        this.countdownEl.classList.remove('pulse');
-        void this.countdownEl.offsetWidth; // re-trigger animation
-        this.countdownEl.classList.add('pulse');
-        this.sound.playBeep(880, 0.18);
-      }
-
-      // Camera gentle orbit around the rocket showing the sunlit Earth below
-      const angle = this.elapsed * 0.45;
-      const camPos = this.launchPos.clone()
-        .addScaledVector(this.tangentX, Math.cos(angle) * 3.0)
-        .addScaledVector(this.tangentZ, Math.sin(angle) * 3.0)
-        .addScaledVector(this.surfaceNormal, 0.85);
-      this.camera.position.copy(camPos);
-      if (this.rocket) {
-        // Countdown: engine must remain visually OFF and completely silent
-        this.rocket.update(dt, 0.0, 0.0, false);
-        this.camera.lookAt(this.rocket.root.position);
-      }
-
-      if (this.elapsed >= 5.0) {
-        // LIFTOFF!
-        this.stage = 1;
-        this.countdownEl.textContent = this.liftoff;
+    this.elapsed = Math.min(COUNTDOWN + ASCENT, this.elapsed + dt);
+    const remaining = Math.max(0, Math.ceil(COUNTDOWN - this.elapsed));
+    if (remaining !== this.countdownSeconds) {
+      this.countdownSeconds = remaining;
+      this.countdownEl.textContent = remaining ? String(remaining) : this.liftoff;
+      if (!remaining) {
         this.countdownEl.classList.add('liftoff');
         this.statusEl.textContent = this.ascent;
-        this.sound.playBeep(1760, 0.5);
-        this.sound.startEngine();
-        this.sound.setEngineThrottle(1.0, true);
-        if (this.rocket) {
-          this.rocket.update(dt, 1.0, 1.0, true);
-        }
       }
+      this.sound.playBeep(remaining ? 880 : 1760, remaining ? .18 : .5);
     }
-    // Stage 1: Vertical Ascent into Orbit (duration ~4.0s)
-    else if (this.stage === 1) {
-      const ascentTime = this.elapsed - 5.0;
-      const verticalSpeed = Math.min(ascentTime * 3.5 + (ascentTime ** 2) * 1.5, 18);
+    this.frame(dt);
+    if (this.elapsed >= COUNTDOWN + ASCENT) this.finish();
+  }
 
-      // Rocket ascends upward along surface normal into space
-      if (this.rocket) {
-        this.rocket.root.position.addScaledVector(this.surfaceNormal, verticalSpeed * dt);
-        this.rocket.update(dt, 1.0, 1.0, true);
-      }
+  frame(dt) {
+    const time = this.elapsed - COUNTDOWN;
+    const path = this.path.sample(time);
+    this.rocket.position.copy(path.position);
+    this.rocket.quaternion.copy(path.rotation);
+    path.frameCamera(this.camera,this.elapsed);
 
-      // Camera smoothly tracks behind rocket showing Earth receding below
-      if (this.rocket) {
-        const rocketPos = this.rocket.root.position;
-        const targetCamPos = rocketPos.clone()
-          .addScaledVector(this.surfaceNormal, -1.5)
-          .addScaledVector(this.tangentX, 1.0);
-        this.camera.position.lerp(targetCamPos, dt * 3.2);
-        this.camera.lookAt(rocketPos.clone().addScaledVector(this.surfaceNormal, 2.5));
-      }
+    // Retract the bridge before liftoff. Fade the caption while the pilot's
+    // view settles, leaving the same scene and camera beneath it.
+    this.bridge.position.x = -.22 - .26*THREE.MathUtils.smoothstep(time,-1.7,-.2);
+    this.overlay.style.opacity = String(1-THREE.MathUtils.smoothstep(time,.3,1.75));
+    this.skipBtn.disabled = time >= 1.75;
+    this.updateVapour(time);
+    this.missions.previewDeparture(THREE.MathUtils.smoothstep(time,ASCENT-1,ASCENT-.22),
+      this.camera.position);
 
-      if (ascentTime >= 4.0) {
-        this.finish();
-      }
+    const power = time < 0 ? 0 : THREE.MathUtils.lerp(1, Math.min(1,path.speed/this.cruiseSpeed),
+      THREE.MathUtils.smoothstep(time,ASCENT-1.25,ASCENT));
+    const boost = time < 0 ? 0 : 1-THREE.MathUtils.smoothstep(time,.25,2.15);
+    this.rocket.update(dt, power, boost, boost > .05, path.speed/this.cruiseSpeed);
+    if (power > 0) this.sound.playEngineThrottle(power, boost > .15);
+  }
+
+  updateVapour(time) {
+    const age = time + 1.7;
+    this.vapour.visible = age > 0 && age < 3.5;
+    if (!this.vapour.visible) return;
+    const positions = this.vapour.geometry.attributes.position;
+    const spread = .52 + .63*THREE.MathUtils.smoothstep(time,0,.4);
+    for (let i=0;i<positions.count;i++) {
+      const phase = (age*.74+i*.387)%1, angle = i*2.4;
+      const r = .18 + phase*spread;
+      positions.setXYZ(i,r*Math.cos(angle),.07+phase*phase*.4,r*Math.sin(angle));
     }
+    positions.needsUpdate = true;
+    this.vapour.material.opacity = Math.min(.68,age*.5,(3.5-age)*.55);
   }
 
   skip() {
     if (!this.active) return;
-    if (this.rocket) {
-      this.rocket.update(0.016, 0.0, 0.0, false);
-    }
-    this.sound.setEngineThrottle(0.0, false);
+    // Explicit skip, replay and reduced motion use the same final pose/route.
+    this.elapsed = COUNTDOWN + ASCENT;
+    this.frame(0);
+    this.finish();
+  }
+
+  finish() {
+    if (!this.active) return;
+    const enterFlight = this.onFlight;
+    const departure = this.path;
     this.stop();
-    if (this.onSkip) {
-      this.onSkip();
-    } else {
-      this.finish();
-    }
+    enterFlight(departure);
   }
 
   stop() {
     this.active = false;
+    this.path = null;
+    this.onFlight = null;
     this.overlay.style.display = 'none';
     this.overlay.classList.add('hidden');
     this.overlay.classList.remove('active');
     this.gantryGroup.visible = false;
-  }
-
-  finish() {
-    this.stop();
-
-    // Position rocket ready in Low Earth Orbit (LEO) cruising over sunlit Earth
-    const earthR = this.earthRadius || 2.16;
-    const orbitPos = this.earthPos.clone().addScaledVector(this.surfaceNormal, earthR * 1.5);
-    const forwardDir = this.tangentX.clone().applyAxisAngle(this.surfaceNormal, 0.15).normalize();
-    const lookTarget = orbitPos.clone().addScaledVector(forwardDir, 10);
-
-    if (this.rocket) {
-      this.rocket.teleport(orbitPos, lookTarget);
-      this.rocket.update(0.016, 0.0, 0.0, false);
-    }
-
-    this.sound.startEngine();
-    this.sound.setEngineThrottle(0.0, false);
-
-    this.onComplete?.(
-      this.rocket ? this.rocket.root.position : orbitPos,
-      this.rocket ? this.rocket.root.quaternion : new THREE.Quaternion()
-    );
   }
 
   destroy() {
