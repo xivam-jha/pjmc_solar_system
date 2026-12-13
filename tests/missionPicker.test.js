@@ -70,7 +70,7 @@ async function checkBrowser(t, fixture, sizes, flags) {
           };
         </script>`);
       const html = execFileSync(chrome, ['--headless',...flags,'--no-first-run',
-        '--user-data-dir=' + join(dir, 'profile'), '--window-size=1350,1050', '--dump-dom',
+        '--user-data-dir=' + join(dir, 'profile-' + size), '--window-size=1350,1050', '--dump-dom',
         pathToFileURL(file).href], {encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']});
       assert.ok(html.includes('data-check="passed"'), size + ' ' + html.slice(-550));
     }

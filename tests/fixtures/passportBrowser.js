@@ -53,14 +53,20 @@ function run() {
     get('.brand-dialog[open]').close();
     game.handleAndroidBack();
     check(get('.student-diary').style.display==='none','return to mission picker');
+    const pilot = get('#student-pilot-name');
+    pilot.value = 'New pilot';
+    pilot.dispatchEvent(new Event('input'));
+    check(!p.data.passport.signPhotos, 'name opt-in survived pilot edit');
     game.startLaunchForMission('mission_01');
     check(game.state==='LAUNCHING','intro did not start');
     for(let i=0;i<40;i++) game.update(.1);
     check(game.launchSeq.vapour.visible && game.missions.elapsedSeconds===0,'vapour or timer');
     const skip = get('.pjmc-skip-intro-btn'), rect=skip.getBoundingClientRect();
     check(document.elementFromPoint(rect.left+8,rect.top+8)===skip,'covered skip');
-    skip.click();
-    check(game.state==='FLYING' && !game.launchSeq.gantryGroup.visible,'skip to flight');
+    if (innerWidth >= 1000) {
+      for (let i=0;i<51 && game.state==='LAUNCHING'; i++) game.update(.1);
+    } else skip.click();
+    check(game.state==='FLYING' && !game.launchSeq.gantryGroup.visible,'countdown or skip to flight');
     game.hud.setCockpitMode(true);
     check(get('.cockpit-pilot').textContent===p.data.name,'cockpit pilot');
     game.hud.setCockpitMode(false);

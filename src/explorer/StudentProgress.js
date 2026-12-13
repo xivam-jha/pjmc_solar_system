@@ -83,6 +83,7 @@ export class StudentProgress {
       }
     } catch { /* A fresh profile also works when storage is unavailable. */ }
     if (this.student) {
+      if (this.data.name !== this.student.name) this.data.passport.signPhotos = false;
       this.data.name = this.student.name;
       this.syncOnline();
     }

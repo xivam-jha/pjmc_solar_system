@@ -355,7 +355,11 @@ export class FlightHUD {
       'Verified PJMC name','PJMC खाते से सत्यापित नाम','PJMC खाता सँ सत्यापित नाम');
     nameInput.addEventListener('input', () => {
       if (this.progress.student) return;
-      this.progress.data.name = nameInput.value.trim().slice(0, 24) || 'Pilot';
+      const nextName = nameInput.value.trim().slice(0,24) || 'Pilot';
+      if (nextName !== this.progress.data.name && this.progress.data.passport) {
+        this.progress.data.passport.signPhotos = false;
+      }
+      this.progress.data.name = nextName;
       if (!this.progress.save()) this.showTip(word(this.menuLang,
         'Name saved for this session only.','नाम सिर्फ़ इस सत्र तक रहेगा।','नाम एहि सत्र धरि रहत।'));
     });
