@@ -18,6 +18,10 @@
   --pad: clamp(12px,2vw,22px);
   --gap: 12px;
   --columns: repeat(2, minmax(0, 1fr));
+  /* Keep the controls inside the visible area as mobile browser bars resize. */
+  height: 100%;
+  height: 100dvh;
+  max-height: 100%;
   padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
            max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
 }
@@ -48,10 +52,13 @@
 }
 html .pjmc-mission-select-modal .picker-sheet {
   width: min(840px,100%);
+  height: min(100%, 766px);
+  min-height: 0;
   max-height: 100%;
   display: grid;
   grid-template-columns: minmax(0,1fr);
-  grid-template-rows: auto auto auto minmax(106px,auto) auto auto;
+  /* Only the card list may shrink. The action row always has its own space. */
+  grid-template-rows: max-content max-content max-content minmax(0,1fr) max-content max-content;
   grid-template-areas: "header" "profile" "tabs" "cards" "brief" "actions";
   gap: var(--gap);
   padding: var(--pad);
@@ -61,13 +68,14 @@ html .pjmc-mission-select-modal .picker-sheet {
   box-shadow: inset 1px 1px 2px var(--shine), 0 18px 54px #07132766;
   color: var(--ink);
   font: 500 14px/1.4 system-ui, sans-serif;
-  overflow: auto;
+  overflow: hidden;
   overscroll-behavior: contain;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   animation: picker-in .21s ease-out;
 }
-.picker-sheet > * { min-width: 0; }
+.picker-body { display: contents; }
+.picker-sheet > *, .picker-body > * { min-width: 0; }
 .picker-sheet [hidden] { display: none !important; }
 html .picker-sheet button {
   font: 650 14px/1.35 system-ui, sans-serif;
@@ -185,7 +193,9 @@ html .picker-sheet .mission-tabs button[aria-selected="true"] {
   margin: -5px;
   padding: 7px;
   gap: 14px;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  touch-action: pan-y;
   scroll-padding: 7px;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -244,6 +254,7 @@ html .picker-copy .pjmc-card-desc {
   background: transparent;
   box-shadow: none;
 }
+#mission-cards button { touch-action: pan-y; }
 #mission-cards button:disabled { cursor: default; }
 #mission-cards .mission-status, #mission-cards .science-state {
   display: grid;
@@ -291,6 +302,8 @@ html .picker-sheet .mission-brief {
   box-shadow: var(--recess);
   padding: 10px 14px;
   max-height: 19vh;
+  max-height: 19dvh;
+  touch-action: pan-y;
   overflow: auto;
 }
 html .picker-sheet .mission-brief p { color: var(--ink); }
@@ -335,6 +348,7 @@ html .picker-sheet .picker-reward { color: var(--gold); margin-top: 3px; font-si
   .picker-sheet .picker-actions button { min-height: 44px; }
 }
 @media (max-width: 675px) {
+  html .pjmc-mission-select-modal .picker-sheet { height: min(100%, 854px); }
   .pjmc-mission-select-modal { --columns: minmax(0,1fr); --gap: 9px; --art: 65px; --pad: 12px; }
   .picker-header { gap: 8px; }
   .picker-header .pjmc-mission-head-logo { width: 32px; height: 32px; }
@@ -368,7 +382,7 @@ html .picker-sheet .picker-reward { color: var(--gold); margin-top: 3px; font-si
   .pjmc-mission-select-modal { --columns: minmax(0,1fr); --gap: 9px; --pad: 11px; --art: 56px; }
   html .pjmc-mission-select-modal .picker-sheet {
     grid-template-columns: minmax(0,1fr) minmax(0,1fr);
-    grid-template-rows: auto auto minmax(64px,auto) auto;
+    grid-template-rows: max-content max-content minmax(0,1fr) max-content;
     grid-template-areas:
       "header header"
       "tabs profile"
@@ -392,6 +406,33 @@ html .picker-sheet .picker-reward { color: var(--gold); margin-top: 3px; font-si
   .picker-copy h3, .science-choice strong { font-size: 15px; }
   #mission-cards .pjmc-mission-card, #mission-cards .science-choice { min-height: 70px; gap: 6px; }
   [data-category="science"] .picker-actions { align-self: end; }
+}
+/* When a short viewport cannot fit the profile, tabs and a usable list,
+   scroll them together above the actions. Avoid nested scroll containers. */
+@media (max-height: 525px) and (max-width: 619px), (max-height: 300px) {
+  html .pjmc-mission-select-modal .picker-sheet {
+    grid-template-areas: "body" "actions";
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0,1fr) max-content;
+  }
+  .picker-body {
+    grid-area: body;
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    touch-action: pan-y;
+    overscroll-behavior: contain;
+    padding: 6px;
+    margin: -6px;
+  }
+  .picker-body > * { flex: none; }
+  .picker-body #mission-cards, html .picker-sheet .picker-body .mission-brief {
+    overflow: visible;
+    max-height: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   html .pjmc-mission-select-modal .picker-sheet,

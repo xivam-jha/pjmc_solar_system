@@ -50,10 +50,23 @@ test('Mission interactions and responsive layout in Chrome', { timeout: 60000 },
     writeFileSync(join(dir,'ui.js'), script.code);
     writeFileSync(join(dir,'ui.css'), style.source);
     const file = join(dir, 'index.html');
-    writeFileSync(file, '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><body><script src="ui.js"></script>');
-    for (const size of ['360,800','844,390','1280,900']) {
+    // Desktop Chrome may enforce a minimum window width. Use an exact inner
+    // viewport for each phone, independent of window decorations or the host OS.
+    const page = '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><body><script src="ui.js"></script>';
+    for (const [width,height] of [[360,662],[320,568],[360,800],[568,320],[844,390],[1280,900]]) {
+      const size = width + 'x' + height;
+      writeFileSync(file, `<!doctype html><meta charset="utf-8"><body>
+        <iframe width="${width}" height="${height}" srcdoc='${page}'></iframe>
+        <script>
+          window.onload = () => {
+            const frame = document.querySelector('iframe');
+            const result = frame.contentDocument.body;
+            document.body.dataset.check = result.dataset.check || 'failed';
+            document.body.textContent = result.textContent;
+          };
+        </script>`);
       const html = execFileSync(chrome, ['--headless','--disable-gpu','--no-first-run',
-        '--user-data-dir=' + join(dir, 'profile'), '--window-size=' + size, '--dump-dom',
+        '--user-data-dir=' + join(dir, 'profile'), '--window-size=1350,1050', '--dump-dom',
         pathToFileURL(file).href], {encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']});
       assert.ok(html.includes('data-check="passed"'), size + ' ' + html.slice(-550));
     }

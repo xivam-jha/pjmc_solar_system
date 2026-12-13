@@ -75,28 +75,30 @@ export function pickerMarkup(missions, lang, logo, verified) {
   ];
   return `<div class="pjmc-modal-backdrop"></div>
     <div class="pjmc-modal-window picker-sheet" role="dialog" aria-modal="true" aria-labelledby="picker-title">
-      <header class="picker-header">
-        ${logo}
-        <div><div class="picker-brand">PJMC SPACE EXPLORERS</div>
-          <h2 id="picker-title">${t('Choose your mission','मिशन चुनें','अभियान चुनू')}</h2>
+      <div class="picker-body">
+        <header class="picker-header">
+          ${logo}
+          <div><div class="picker-brand">PJMC SPACE EXPLORERS</div>
+            <h2 id="picker-title">${t('Choose your mission','मिशन चुनें','अभियान चुनू')}</h2>
+          </div>
+          <button type="button" id="pjmc-mission-close" aria-label="${t('Close','बंद करें','बन्द करू')}">${icon('close',21)}</button>
+        </header>
+        <div class="picker-profile">
+          <label class="picker-name">
+            ${icon('pilot',34)}
+            <input id="student-pilot-name" maxlength="24" autocomplete="off" spellcheck="false"
+              aria-label="${t('Pilot','पायलट','पायलट')}" placeholder="${t('Your name','आपका नाम','अहाँक नाम')}"/>
+            ${verified ? '' : icon('edit',15)}
+          </label>
+          <div id="student-progress-summary"></div>
+          <button type="button" class="practice-button">${icon('play',14)}${t('Practice · 30s','अभ्यास · 30 सेकंड','अभ्यास · 30 सेकंड')}</button>
         </div>
-        <button type="button" id="pjmc-mission-close" aria-label="${t('Close','बंद करें','बन्द करू')}">${icon('close',21)}</button>
-      </header>
-      <div class="picker-profile">
-        <label class="picker-name">
-          ${icon('pilot',34)}
-          <input id="student-pilot-name" maxlength="24" autocomplete="off" spellcheck="false"
-            aria-label="${t('Pilot','पायलट','पायलट')}" placeholder="${t('Your name','आपका नाम','अहाँक नाम')}"/>
-          ${verified ? '' : icon('edit',15)}
-        </label>
-        <div id="student-progress-summary"></div>
-        <button type="button" class="practice-button">${icon('play',14)}${t('Practice · 30s','अभ्यास · 30 सेकंड','अभ्यास · 30 सेकंड')}</button>
+        <div class="mission-tabs" role="tablist" aria-label="${t('Categories','श्रेणियाँ','श्रेणी')}">
+          ${tabs.map(([id, symbol, label]) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="mission-cards">${icon(symbol,19)}${label}</button>`).join('')}
+        </div>
+        <div class="pjmc-mission-grid" id="mission-cards" role="tabpanel">${cards.join('')}</div>
+        <div class="mission-brief" aria-live="polite"><p></p><div class="picker-reward"></div></div>
       </div>
-      <div class="mission-tabs" role="tablist" aria-label="${t('Categories','श्रेणियाँ','श्रेणी')}">
-        ${tabs.map(([id, symbol, label]) => `<button type="button" role="tab" id="tab-${id}" data-tab="${id}" aria-controls="mission-cards">${icon(symbol,19)}${label}</button>`).join('')}
-      </div>
-      <div class="pjmc-mission-grid" id="mission-cards" role="tabpanel">${cards.join('')}</div>
-      <div class="mission-brief" aria-live="polite"><p></p><div class="picker-reward"></div></div>
       <footer class="picker-actions">
         <button type="button" id="pjmc-back-to-solar">${icon('back')}${t('Back','वापस','पाछाँ')}</button>
         <button type="button" id="pjmc-launch-btn">${icon('rocket',21)}<span></span>${icon('next',19)}</button>
