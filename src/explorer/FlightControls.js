@@ -29,6 +29,7 @@
  */
 
 import { language, word } from '../science/language.js';
+import { icon } from './MissionIcons.js';
 
 export class FlightControls {
   constructor(callbacks = {}) {
@@ -113,10 +114,10 @@ export class FlightControls {
     // Clear Hindi / English directional labels (Yaw + Pitch steering yoke)
     this.joystickBase.innerHTML = `
       <div class="pjmc-joy-grid"></div>
-      <div class="pjmc-joy-dir dir-uper" id="pjmc-joy-label-up">▲ UPER</div>
-      <div class="pjmc-joy-dir dir-niche" id="pjmc-joy-label-down">▼ NICHE</div>
-      <div class="pjmc-joy-dir dir-left">◄ LEFT</div>
-      <div class="pjmc-joy-dir dir-right">RIGHT ►</div>
+      <div class="pjmc-joy-dir dir-uper" id="pjmc-joy-label-up"></div>
+      <div class="pjmc-joy-dir dir-niche" id="pjmc-joy-label-down"></div>
+      <div class="pjmc-joy-dir dir-left"></div>
+      <div class="pjmc-joy-dir dir-right"></div>
       <div class="pjmc-joy-center-ring"></div>
     `;
 
@@ -141,7 +142,7 @@ export class FlightControls {
     this.leverBase.className = 'pjmc-lever-base';
 
     this.leverBase.innerHTML = `
-      <div class="pjmc-lever-dir dir-aage" id="pjmc-lever-label-top">▲ AAGE</div>
+      <div class="pjmc-lever-dir dir-aage" id="pjmc-lever-label-top"></div>
       <div class="pjmc-lever-track">
         <div class="pjmc-lever-slot"></div>
         <div class="pjmc-lever-ticks">
@@ -149,7 +150,7 @@ export class FlightControls {
         </div>
         <div class="pjmc-lever-center-mark" id="pjmc-lever-center-text">— 0 STOP —</div>
       </div>
-      <div class="pjmc-lever-dir dir-piche" id="pjmc-lever-label-bottom">▼ PICHE</div>
+      <div class="pjmc-lever-dir dir-piche" id="pjmc-lever-label-bottom"></div>
     `;
 
     // Slidable lever knob
@@ -175,7 +176,7 @@ export class FlightControls {
     this.accelerateBtn.className = 'pjmc-action-btn accelerate-btn';
     this.accelerateBtn.setAttribute('aria-label', 'Increase speed');
     this.accelerateBtn.innerHTML = `
-      <span class="action-icon">▲</span>
+      <span class="action-icon">${icon('up',20)}</span>
       <span class="action-label">SPEED +</span>
     `;
 
@@ -195,7 +196,7 @@ export class FlightControls {
     this.pauseBtn.className = 'pjmc-action-btn pause-btn';
     this.pauseBtn.setAttribute('aria-label', 'Pause Game');
     this.pauseBtn.innerHTML = `
-      <span class="action-icon">⏸</span>
+      <span class="action-icon">${icon('pause',19)}</span>
       <span class="action-label">PAUSE</span>
     `;
 
@@ -326,16 +327,21 @@ export class FlightControls {
     const up = t('UP','ऊपर','ऊपर'), down = t('DOWN','नीचे','नीचाँ');
     const forward = t('FORWARD','आगे','आगाँ'), back = t('BACK','पीछे','पाछाँ');
     const throttle = this.settings.leverRole === 'throttle';
-    const setDirection = (element, className, text) => {
-      if (element) { element.className = className; element.textContent = text; }
+    const setDirection = (element, className, direction, text) => {
+      if (!element) return;
+      element.className = className;
+      element.textContent = text;
+      const right = direction === 'right';
+      element.insertAdjacentHTML(right ? 'beforeend' : 'afterbegin',
+        right ? ' ' + icon(direction,12) : icon(direction,12) + ' ');
     };
-    setDirection(joyUp, 'pjmc-joy-dir dir-'+(throttle?'uper':'aage'), '▲ '+(throttle?up:forward));
-    setDirection(joyDown, 'pjmc-joy-dir dir-'+(throttle?'niche':'piche'), '▼ '+(throttle?down:back));
-    setDirection(levTop, 'pjmc-lever-dir dir-'+(throttle?'aage':'uper'), '▲ '+(throttle?forward:up));
-    setDirection(levBottom, 'pjmc-lever-dir dir-'+(throttle?'piche':'niche'), '▼ '+(throttle?back:down));
+    setDirection(joyUp, 'pjmc-joy-dir dir-'+(throttle?'uper':'aage'), 'up', (throttle?up:forward));
+    setDirection(joyDown, 'pjmc-joy-dir dir-'+(throttle?'niche':'piche'), 'down', (throttle?down:back));
+    setDirection(levTop, 'pjmc-lever-dir dir-'+(throttle?'aage':'uper'), 'up', (throttle?forward:up));
+    setDirection(levBottom, 'pjmc-lever-dir dir-'+(throttle?'piche':'niche'), 'down', (throttle?back:down));
     if (levCenter) levCenter.textContent = throttle ? t('0 STOP','0 विराम','0 विराम') : t('LEVEL','समतल','समतल');
-    this.joystickBase.querySelector('.dir-left').textContent = '◄ '+t('LEFT','बाएँ','बाम');
-    this.joystickBase.querySelector('.dir-right').textContent = t('RIGHT','दाएँ','दहिन')+' ►';
+    setDirection(this.joystickBase.querySelector('.dir-left'), 'pjmc-joy-dir dir-left', 'previous', t('LEFT','बाएँ','बाम'));
+    setDirection(this.joystickBase.querySelector('.dir-right'), 'pjmc-joy-dir dir-right', 'right', t('RIGHT','दाएँ','दहिन'));
     this.accelerateBtn.querySelector('.action-label').textContent = t('SPEED +','गति +','गति +');
     this.brakeBtn.querySelector('.action-label').textContent = t('BRAKE','ब्रेक','ब्रेक');
     this.accelerateBtn.setAttribute('aria-label',t('Increase speed','गति बढ़ाएँ','गति बढ़ाउ'));

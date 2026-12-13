@@ -1,0 +1,412 @@
+/* Mission selection owns these variables. The surrounding simulation keeps
+   its own colours. One blur layer, no per-card filters or animation loops. */
+.pjmc-mission-select-modal {
+  --surface: #e8ecf1;
+  --raised: #f4f7fb;
+  --ink: #27344b;
+  --muted: #526076;
+  --brand: #5b7fe0;
+  --action: #284fad;
+  --gold: #855615;
+  --ok: #19724e;
+  --line: #c9d3e0;
+  --shine: #ffffffed;
+  --shade: #9aaac06b;
+  --relief: -3px -3px 7px var(--shine), 3px 4px 8px var(--shade);
+  --recess: inset 2px 3px 5px var(--shade), inset -2px -2px 4px var(--shine);
+  --art: clamp(68px,10vw,92px);
+  --pad: clamp(12px,2vw,22px);
+  --gap: 12px;
+  --columns: repeat(2, minmax(0, 1fr));
+  padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+           max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+}
+:root[data-appearance="dark"] .pjmc-mission-select-modal {
+  --surface: #202937;
+  --raised: #29364a;
+  --ink: #edf1f8;
+  --muted: #b7c1d0;
+  --brand: #a0b8ff;
+  --action: #b8ceff;
+  --gold: #f4ce82;
+  --ok: #86d7ad;
+  --line: #41516a;
+  --shine: #354052aa;
+  --shade: #10151ec9;
+}
+.pjmc-explorer-ui .flight-vector, .pjmc-controls-root .flight-vector {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  pointer-events: none;
+}
+.pjmc-nav-pointer .pjmc-pointer-arrow { color: var(--action); text-shadow: none; }
+.pjmc-mission-select-modal .pjmc-modal-backdrop {
+  background: rgba(8,22,44,.42);
+  -webkit-backdrop-filter: blur(7px);
+  backdrop-filter: blur(7px);
+}
+html .pjmc-mission-select-modal .picker-sheet {
+  width: min(840px,100%);
+  max-height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  grid-template-rows: auto auto auto minmax(106px,auto) auto auto;
+  grid-template-areas: "header" "profile" "tabs" "cards" "brief" "actions";
+  gap: var(--gap);
+  padding: var(--pad);
+  border-radius: 25px;
+  background: var(--surface);
+  border: 1px solid var(--shine);
+  box-shadow: inset 1px 1px 2px var(--shine), 0 18px 54px #07132766;
+  color: var(--ink);
+  font: 500 14px/1.4 system-ui, sans-serif;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: picker-in .21s ease-out;
+}
+.picker-sheet > * { min-width: 0; }
+.picker-sheet [hidden] { display: none !important; }
+html .picker-sheet button {
+  font: 650 14px/1.35 system-ui, sans-serif;
+  letter-spacing: normal;
+  color: var(--ink);
+  border: 1px solid var(--shine);
+  border-radius: 13px;
+  background: var(--surface);
+  box-shadow: var(--relief);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 12px;
+  min-height: 44px;
+  min-width: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform .13s ease, background-color .16s ease, box-shadow .16s ease;
+}
+html .picker-sheet button:active:not(:disabled) { transform: scale(.975); }
+html .picker-sheet button:focus-visible, .picker-sheet .pjmc-mission-card:focus-within,
+.picker-sheet .picker-name:focus-within {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+.picker-header { grid-area: header; display: flex; gap: 12px; align-items: center; }
+.picker-header .pjmc-mission-head-logo { flex: none; }
+html .picker-header .picker-brand {
+  color: var(--muted);
+  letter-spacing: .17em;
+  font-weight: 700;
+  font-size: 10px;
+}
+#picker-title { font: 740 clamp(20px,3vw,29px)/1.28 system-ui,sans-serif; }
+.picker-sheet:lang(en) #picker-title { letter-spacing: -.035em; }
+#pjmc-mission-close { margin-left: auto; padding: 0; width: 44px; flex: none; border-radius: 50%; }
+.picker-profile {
+  grid-area: profile;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(168px,1fr) auto;
+  align-items: center;
+  gap: 16px;
+  border-radius: 16px;
+  box-shadow: var(--recess);
+  padding: 7px 10px;
+}
+.picker-name, .picker-score { display: flex; gap: 6px; align-items: center; min-width: 0; }
+.picker-name { border-radius: 9px; }
+.picker-name .flight-vector { color: var(--action); }
+.picker-sheet #student-pilot-name {
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  color: var(--ink);
+  background: transparent;
+  box-shadow: none;
+  font: 700 16px/1.35 system-ui,sans-serif;
+  text-overflow: ellipsis;
+  user-select: text;
+  -webkit-user-select: text;
+  outline: none;
+}
+#student-pilot-name::placeholder { color: var(--muted); opacity: 1; }
+#student-progress-summary { font: 600 13px/1.4 system-ui,sans-serif; font-variant-numeric: tabular-nums; }
+.picker-score { justify-content: space-between; }
+html .picker-score strong { color: var(--gold); }
+.picker-profile progress {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 4px;
+  appearance: none;
+  accent-color: var(--brand);
+  background: var(--line);
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.picker-profile progress::-webkit-progress-bar { background: var(--line); }
+.picker-profile progress::-webkit-progress-value { background: var(--brand); border-radius: 6px; }
+.picker-profile progress::-moz-progress-bar { background: var(--brand); }
+html .picker-sheet .practice-button { font-size: 13px; color: var(--action); }
+.picker-sheet .mission-tabs {
+  grid-area: tabs;
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  background: var(--surface);
+  padding: 5px;
+  gap: 4px;
+  border-radius: 17px;
+  box-shadow: var(--recess);
+}
+html .picker-sheet .mission-tabs button {
+  background: transparent;
+  border: 1px solid transparent;
+  box-shadow: none;
+  padding: 6px 3px;
+  overflow-wrap: anywhere;
+}
+html .picker-sheet .mission-tabs button[aria-selected="true"] {
+  background: var(--raised);
+  color: var(--action);
+  border: 1px solid var(--brand);
+  box-shadow: var(--relief);
+}
+#mission-cards {
+  grid-area: cards;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: var(--columns);
+  grid-auto-rows: max-content;
+  align-content: start;
+  margin: -5px;
+  padding: 7px;
+  gap: 14px;
+  overflow: auto;
+  scroll-padding: 7px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  overscroll-behavior: contain;
+}
+#mission-cards .pjmc-mission-card, #mission-cards .science-choice {
+  display: grid;
+  grid-template-columns: var(--art) minmax(0,1fr) 24px;
+  gap: 11px;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  min-height: 94px;
+  padding: 9px 14px 9px 8px;
+  border: 1px solid var(--shine);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--relief);
+  text-align: left;
+  overflow-wrap: anywhere;
+  transition: background-color .15s, border-color .15s, transform .13s;
+  animation: picker-in .16s ease-out;
+}
+#mission-cards [data-id="free_flight"] { grid-column: 1 / -1; }
+.mission-art { width: 100%; height: auto; display: block; pointer-events: none; }
+.picker-copy { padding-left: 12px; border-left: 1px solid var(--line); }
+html .picker-copy .picker-level {
+  color: var(--muted);
+  font: 650 11px/1.4 system-ui,sans-serif;
+}
+.picker-sheet:lang(en) .picker-level { letter-spacing: .08em; text-transform: uppercase; }
+.picker-copy h3, .science-choice strong { font: 725 17px/1.28 system-ui,sans-serif; }
+.picker-copy h3 { margin: 2px 0; }
+html .picker-copy .pjmc-card-desc {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+#mission-cards .pjmc-mission-card.active-card {
+  background: var(--raised);
+  border-color: var(--brand);
+  box-shadow: inset 0 0 0 1px var(--brand), 0 4px 12px #426adb30;
+}
+/* Keep the full hit area and accessible name, even when disabled. */
+#mission-cards .pjmc-select-mission-btn {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+#mission-cards button:disabled { cursor: default; }
+#mission-cards .mission-status, #mission-cards .science-state {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: var(--muted);
+}
+#mission-cards [data-locked="false"]:not(.active-card)[data-complete="false"] .mission-status {
+  visibility: hidden;
+}
+#mission-cards .active-card .mission-status {
+  background: linear-gradient(#487bfb,#214bbd);
+  box-shadow: 0 2px 5px #2353b84d;
+  color: white;
+}
+#mission-cards [data-complete="true"] :is(.mission-status,.science-state) {
+  background: var(--ok);
+  color: var(--surface);
+}
+#mission-cards .science-picker {
+  display: grid;
+  grid-column: 1/-1;
+  grid-template-columns: var(--columns);
+  gap: 14px;
+  padding: 0 1px;
+}
+#mission-cards .science-picker fieldset {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: var(--columns);
+  gap: 12px;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 8px;
+}
+#mission-cards legend { color: var(--action); padding: 0 6px; font-size: 13px; }
+#mission-cards .science-choice { min-height: 80px; }
+html .picker-sheet .mission-brief {
+  grid-area: brief;
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--recess);
+  padding: 10px 14px;
+  max-height: 19vh;
+  overflow: auto;
+}
+html .picker-sheet .mission-brief p { color: var(--ink); }
+html .picker-sheet .picker-reward { color: var(--gold); margin-top: 3px; font-size: 12px; }
+.picker-actions { grid-area: actions; display: flex; gap: 12px; }
+.picker-sheet .picker-actions button { min-height: 48px; font-size: 15px; padding-inline: 20px; }
+#pjmc-launch-btn {
+  flex: 1;
+  color: white;
+  background: linear-gradient(170deg,#3564d7,#2149ae);
+  border: 1px solid #527ce4;
+  box-shadow: inset 0 1px 2px #ffffff66, 0 4px 9px #15378344;
+}
+#pjmc-launch-btn span { color: inherit; }
+[data-category="science"] #pjmc-back-to-solar { flex: 1; }
+@media (hover:hover) {
+  #mission-cards .pjmc-mission-card[data-locked="false"]:hover,
+  #mission-cards .science-choice:hover { border-color: var(--brand); background: var(--raised); }
+}
+#mission-cards .pjmc-mission-card[data-locked="false"]:active { transform: scale(.982); }
+@keyframes picker-in {
+  from { opacity: 0; transform: translateY(5px) scale(.987); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 720px) and (min-height: 481px) {
+  #mission-cards .science-picker, #mission-cards .science-picker fieldset {
+    grid-template-columns: repeat(3,minmax(0,1fr));
+  }
+  #mission-cards .science-choice {
+    grid-template-columns: minmax(0,1fr) 24px;
+    padding: 12px;
+    gap: 6px;
+    align-content: start;
+  }
+  .science-choice .mission-art { grid-column: 1/-1; width: 88px; margin: auto; }
+}
+@media (max-height: 780px) {
+  .pjmc-mission-select-modal { --art: 67px; --pad: 14px; --gap: 9px; }
+  #mission-cards .pjmc-mission-card { min-height: 80px; padding-block: 7px; }
+  .picker-copy h3 { font-size: 16px; }
+  .picker-header #picker-title { font-size: 22px; }
+  .picker-sheet .picker-actions button { min-height: 44px; }
+}
+@media (max-width: 675px) {
+  .pjmc-mission-select-modal { --columns: minmax(0,1fr); --gap: 9px; --art: 65px; --pad: 12px; }
+  .picker-header { gap: 8px; }
+  .picker-header .pjmc-mission-head-logo { width: 32px; height: 32px; }
+  .picker-header #picker-title { font-size: 20px; }
+  html .picker-header .picker-brand { font-size: 9px; letter-spacing: .12em; }
+  .picker-profile { grid-template-columns: minmax(0,1fr) auto; gap: 5px 10px; }
+  #student-progress-summary { grid-column: 1/-1; grid-row: 2; font-size: 12px; }
+  html .picker-sheet .practice-button { font-size: 12px; padding: 6px 9px; gap: 4px; }
+  html .picker-sheet .mission-tabs button { font-size: 12px; gap: 4px; }
+  .picker-sheet .mission-tabs .flight-vector { width: 16px; }
+  #mission-cards { gap: 11px; }
+  #mission-cards .pjmc-mission-card, #mission-cards .science-choice {
+    min-height: 76px;
+    gap: 7px;
+    padding: 7px 9px 7px 5px;
+  }
+  .picker-copy { padding-left: 9px; }
+  .picker-copy h3, .science-choice strong { font-size: 15px; }
+  html .picker-copy .pjmc-card-desc { font-size: 12px; }
+  .picker-sheet .picker-actions button { padding-inline: 11px; font-size: 14px; }
+  html .picker-sheet .mission-brief { padding: 8px 11px; font-size: 13px; }
+}
+@media (max-width: 390px) {
+  .pjmc-mission-select-modal { --art: 51px; --pad: 10px; }
+  .picker-header #picker-title { font-size: 17px; }
+  .picker-sheet .mission-tabs button { flex-direction: column; }
+  .picker-name .flight-vector:first-child { width: 24px; }
+  .picker-sheet .picker-actions button { font-size: 13px; padding-inline: 8px; gap: 4px; }
+}
+@media (max-height: 480px) and (min-width: 620px) {
+  .pjmc-mission-select-modal { --columns: minmax(0,1fr); --gap: 9px; --pad: 11px; --art: 56px; }
+  html .pjmc-mission-select-modal .picker-sheet {
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    grid-template-rows: auto auto minmax(64px,auto) auto;
+    grid-template-areas:
+      "header header"
+      "tabs profile"
+      "cards brief"
+      "cards actions";
+    column-gap: 15px;
+    width: min(980px,100%);
+    height: 100%;
+    border-radius: 18px;
+  }
+  .picker-header #picker-title { font-size: 18px; }
+  .picker-header .pjmc-mission-head-logo { height: 32px; width: 32px; }
+  .picker-profile { grid-template-columns: minmax(0,1fr) auto; gap: 4px; padding: 4px 8px; }
+  #student-progress-summary { grid-row: 2; grid-column: 1/-1; font-size: 11px; }
+  .picker-profile progress { margin-top: 1px; }
+  .picker-sheet #student-pilot-name { font-size: 14px; }
+  html .picker-sheet .practice-button { font-size: 12px; padding: 5px; min-height: 36px; }
+  html .picker-sheet .mission-tabs button { font-size: 12px; flex-direction: column; gap: 2px; }
+  html .picker-sheet .mission-brief { max-height: 100%; font-size: 13px; }
+  .picker-sheet .picker-actions button { padding-inline: 9px; font-size: 13px; }
+  .picker-copy h3, .science-choice strong { font-size: 15px; }
+  #mission-cards .pjmc-mission-card, #mission-cards .science-choice { min-height: 70px; gap: 6px; }
+  [data-category="science"] .picker-actions { align-self: end; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html .pjmc-mission-select-modal .picker-sheet,
+  #mission-cards .pjmc-mission-card, #mission-cards .science-choice,
+  html .picker-sheet button, .pjmc-nav-pointer .pjmc-pointer-arrow {
+    animation: none;
+    transition: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce), (max-width: 480px) and (max-height: 600px) {
+  .pjmc-mission-select-modal .pjmc-modal-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: #101a30cc;
+  }
+}
+.picker-level .earned-stars { margin-inline-start: 6px; white-space: nowrap; }
+#mission-cards .pjmc-mission-card[data-locked="true"] .mission-art { opacity: .83; }

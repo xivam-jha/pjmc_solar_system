@@ -41,6 +41,7 @@ import { MarsSurface } from './objects/MarsSurface.js';
 
 import './styles.css';
 import './appearance.css';
+import './explorer/MissionTheme.css';
 
 // ==================================================
 // SCALE SYSTEM

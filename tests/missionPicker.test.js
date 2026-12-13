@@ -1,0 +1,63 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { build } from 'vite';
+import { MISSIONS } from '../src/explorer/Missions.js';
+import { missions } from '../src/science/catalog.js';
+import { flightNames } from '../src/science/language.js';
+import { pickerMarkup, progressMarkup, rewardLine, scienceCard } from '../src/explorer/MissionPicker.js';
+
+for (const [index, lang] of ['en','hi','mai'].entries()) {
+  test('Picker content and unique paint references in ' + lang, () => {
+    const menu = pickerMarkup(MISSIONS, lang, '', false);
+    assert.equal(menu.match(/class="pjmc-mission-card"/g).length, 11);
+    assert.ok(!menu.includes('training_flight'));
+    for (const m of MISSIONS.filter(m => m.kind !== 'training')) {
+      assert.ok(menu.includes(flightNames[m.id][index]));
+      if (m.id !== 'free_flight') {
+        const row = rewardLine(m, {seconds: 42, medal: 'Gold'}, lang);
+        assert.ok(row.join(' ').includes('42'));
+      }
+    }
+    const science = Object.entries(missions).map(([id, names]) => scienceCard(id, names, true, lang)).join('');
+    const all = menu + science + progressMarkup(12, 10, 4, lang);
+    assert.equal(all.match(/class="mission-art"/g).length, 17);
+    assert.doesNotMatch(all, /undefined|NaN|textures\//);
+    const ids = [...all.matchAll(/\bid="(pj-[^"]+)"/g)].map(m => m[1]);
+    assert.equal(ids.length, new Set(ids).size);
+    for (const match of all.matchAll(/url\(#([^)]+)\)/g)) assert.ok(ids.includes(match[1]));
+    assert.match(all, /max="10" value="4"/);
+  });
+}
+
+// Exercise the real HUD and styles without loading WebGL, a server or student data.
+test('Mission interactions and responsive layout in Chrome', { timeout: 60000 }, async t => {
+  const chrome = [process.env.CHROME_BIN, '/usr/bin/google-chrome', '/usr/bin/chromium',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'].find(p => p && existsSync(p));
+  if (!chrome || process.getuid?.() === 0) return t.skip('Needs a local Chrome installation and non-root user');
+  const dir = mkdtempSync(join(tmpdir(), 'pjmc-ui-'));
+  try {
+    const entry = fileURLToPath(new URL('./fixtures/missionBrowser.js', import.meta.url));
+    const result = await build({configFile:false, logLevel:'error', publicDir:false,
+      build:{write:false, lib:{entry, name:'PickerChecks', formats:['iife']}}});
+    const output = [result].flat().flatMap(r => r.output);
+    const script = output.find(item => item.type === 'chunk');
+    const style = output.find(item => item.fileName.endsWith('.css'));
+    writeFileSync(join(dir,'ui.js'), script.code);
+    writeFileSync(join(dir,'ui.css'), style.source);
+    const file = join(dir, 'index.html');
+    writeFileSync(file, '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="ui.css"><body><script src="ui.js"></script>');
+    for (const size of ['360,800','844,390','1280,900']) {
+      const html = execFileSync(chrome, ['--headless','--disable-gpu','--no-first-run',
+        '--user-data-dir=' + join(dir, 'profile'), '--window-size=' + size, '--dump-dom',
+        pathToFileURL(file).href], {encoding:'utf8',timeout:15000,stdio:['ignore','pipe','pipe']});
+      assert.ok(html.includes('data-check="passed"'), size + ' ' + html.slice(-550));
+    }
+  } finally {
+    rmSync(dir, { recursive:true, force:true, maxRetries:3 });
+  }
+});

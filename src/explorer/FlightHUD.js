@@ -19,7 +19,8 @@ import { BRAND, getMonogramSvg } from '../config/brand.js';
 
 import { missions as scienceMissions } from '../science/catalog.js';
 import { language, word, flightNames } from '../science/language.js';
-const ASSET_BASE = import.meta.env?.BASE_URL || '/';
+import { icon } from './MissionIcons.js';
+import { pickerMarkup, updateCard, progressMarkup, rewardLine, scienceCard } from './MissionPicker.js';
 
 export class FlightHUD {
   constructor(callbacks = {}) {
@@ -92,7 +93,9 @@ export class FlightHUD {
   showMeteorFailure({ reason = 'Health खत्म हो गई। आपका collected Gold सुरक्षित है।', retry = 'Checkpoint से फिर कोशिश करें', title = 'Jet disabled' } = {}) {
     this.meteorFailure.querySelector('h2').textContent = title;
     this.meteorFailure.querySelector('p').textContent = reason;
-    this.meteorFailure.querySelector('.meteor-retry').textContent = retry;
+    const retryButton = this.meteorFailure.querySelector('.meteor-retry');
+    retryButton.textContent = retry;
+    retryButton.insertAdjacentHTML('afterbegin', icon('retry') + ' ');
     this.meteorFailure.style.display = 'flex'; this.meteorMarker.hidden = true;
     this.meteorFailure.querySelector('.meteor-retry').focus();
   }
@@ -113,7 +116,7 @@ export class FlightHUD {
         <div class="relay-work"><p class="relay-reading"></p><div class="relay-buttons">
           <button type="button" data-action="left" aria-label="Turn mirror left 45 degrees">−45°</button>
           <button type="button" data-action="right" aria-label="Turn mirror right 45 degrees">+45°</button>
-          <button type="button" data-action="link">Link ↗</button>
+          <button type="button" data-action="link">Link ${icon('next',14)}</button>
         </div></div>
       </div>
       <div class="challenge-sample" hidden><p class="sample-fact"></p><div class="sample-buttons">
@@ -122,7 +125,7 @@ export class FlightHUD {
         <button type="button" data-action="sample:M">M · Metallic</button>
       </div></div>
       <span class="challenge-docking"></span>
-      <button class="challenge-skip" data-action="skip-training" type="button" hidden>Skip practice →</button>`;
+      <button class="challenge-skip" data-action="skip-training" type="button" hidden>Skip practice ${icon('next',15)}</button>`;
     this.challengePanel.querySelectorAll('[data-action]').forEach(button => button.addEventListener('click', () => this.callbacks.onChallengeAction?.(button.dataset.action)));
     this.root.append(this.challengePanel);
     this.challengeUI = Object.fromEntries(['step', 'clock', 'title', 'instruction', 'meter', 'hold', 'hint', 'relay', 'sample', 'docking', 'skip'].map(name => [name, this.challengePanel.querySelector(`.challenge-${name}`)]));
@@ -256,7 +259,7 @@ export class FlightHUD {
           </div>
         </div>
         <button type="button" class="pjmc-hud-pause-btn" id="pjmc-hud-pause-btn" title="Pause Game">
-          <span>❚❚</span>
+          ${icon('pause',20)}
         </button>
       </div>
     `;
@@ -312,7 +315,7 @@ export class FlightHUD {
     this.navArrowEl.style.display = 'none';
 
     this.navArrowEl.innerHTML = `
-      <div class="pjmc-pointer-arrow">▲</div>
+      <div class="pjmc-pointer-arrow">${icon('pointer',22)}</div>
       <div class="pjmc-pointer-dist" id="pjmc-pointer-dist">2.4 AU</div>
     `;
 
@@ -325,80 +328,26 @@ export class FlightHUD {
     this.missionModalEl.className = 'pjmc-modal pjmc-mission-select-modal';
     this.missionModalEl.style.display = 'none';
 
-    const cardsHtml = MISSIONS.filter(m => m.kind !== 'training').map(
-      (m) => `
-      <div class="pjmc-mission-card ${m.id === 'mission_01' ? 'active-card' : ''}" data-id="${m.id}" data-category="${m.category || 'missions'}">
-        <span class="mission-planet planet-${m.target}" style="background-image:url('${ASSET_BASE}textures/${m.target}.jpg')" aria-hidden="true"></span>
-        <div class="pjmc-card-header">
-          <span class="pjmc-card-num">${m.num}</span>
-          <span class="pjmc-card-diff diff-${m.difficulty.toLowerCase()}">${m.difficulty}</span>
-        </div>
-        <h3 class="pjmc-card-title">${m.title}</h3>
-        <p class="pjmc-card-desc">${m.summary || (m.waypoints.length ? m.waypoints.length + ' PJMC Gold' : 'Fly anywhere')}</p>
-        <span class="mission-status"></span>
-        <div class="pjmc-card-reward">
-          <span class="pjmc-badge-icon">🎖</span> ${m.reward}
-        </div>
-        <button type="button" class="pjmc-select-mission-btn" data-id="${m.id}" aria-label="Select ${m.title}">
-          SELECT MISSION
-        </button>
-      </div>
-    `
-    ).join('');
-
-    this.missionModalEl.innerHTML = `
-      <div class="pjmc-modal-backdrop"></div>
-      <div class="pjmc-modal-window">
-        <div class="pjmc-modal-header">
-          <div class="pjmc-title-group" style="display: flex; align-items: center; gap: 12px;">
-            ${getMonogramSvg(38, 'pjmc-mission-head-logo')}
-            <div>
-              <span class="pjmc-sub-title">PJMC SPACE EXPLORERS</span>
-              <h2 class="pjmc-modal-title">Choose your mission</h2>
-              <span class="pjmc-mission-briefing-label">Collect Gold. Discover more.</span>
-            </div>
-          </div>
-          <button type="button" class="pjmc-modal-close-btn" id="pjmc-mission-close">✕</button>
-        </div>
-
-        <label class="student-pilot-name"><span>PILOT</span> <input id="student-pilot-name" maxlength="24" placeholder="Your name" /></label>
-        <div class="mission-meta"><p id="student-progress-summary"></p><button type="button" class="practice-button">Practice · ~30 sec ↗</button></div>
-        <div class="mission-tabs" role="tablist" aria-label="Flight categories">
-          <button type="button" role="tab" id="tab-missions" data-tab="missions" aria-controls="mission-cards" aria-selected="true">Missions <span>4</span></button>
-          <button type="button" role="tab" id="tab-challenges" data-tab="challenges" aria-controls="mission-cards" aria-selected="false" tabindex="-1">Challenges <span>6</span></button>
-          <button type="button" role="tab" id="tab-science" data-tab="science" aria-controls="mission-cards" aria-selected="false" tabindex="-1">Science Missions</button>
-        </div>
-        <div class="pjmc-mission-grid" id="mission-cards" role="tabpanel" aria-labelledby="tab-missions">
-          ${cardsHtml}
-        </div>
-        <div class="mission-brief" aria-live="polite"><p></p><span></span></div>
-
-        <div class="pjmc-modal-footer">
-          <button type="button" class="pjmc-btn-secondary" id="pjmc-back-to-solar">
-            ← Back
-          </button>
-          <button type="button" class="pjmc-btn-primary" id="pjmc-launch-btn">
-            Launch mission ↗
-          </button>
-        </div>
-        <div class="pjmc-mission-footer-signature">A LEARNING EXPERIENCE BY PAWAN JHA MATHEMATICS CLASSES</div>
-      </div>
-    `;
+    this.menuLang = language();
+    this.missionModalEl.innerHTML = pickerMarkup(MISSIONS, this.menuLang,
+      getMonogramSvg(42, 'pjmc-mission-head-logo'), Boolean(this.progress.student));
 
     this.root.appendChild(this.missionModalEl);
 
     this.missionModalEl.querySelector('.practice-button').onclick = () => this.callbacks.onPractice?.();
     // Wire clicks
-    this.selectedMissionId = 'mission_01';
-    this.missionCategory = 'missions';
+    this.selectedMissionId ??= 'mission_01';
+    this.missionCategory ??= 'missions';
     const nameInput = this.missionModalEl.querySelector('#student-pilot-name');
     nameInput.value = this.progress.data.name;
     nameInput.readOnly = Boolean(this.progress.student);
-    if (this.progress.student) nameInput.title = 'PJMC account से सत्यापित नाम';
+    if (this.progress.student) nameInput.title = word(this.menuLang,
+      'Verified PJMC name','PJMC खाते से सत्यापित नाम','PJMC खाता सँ सत्यापित नाम');
     nameInput.addEventListener('input', () => {
       if (this.progress.student) return;
       this.progress.data.name = nameInput.value.trim().slice(0, 24) || 'Pilot';
-      if (!this.progress.save()) this.showTip('नाम इस सत्र तक रहेगा। ब्राउज़र storage उपलब्ध नहीं है।');
+      if (!this.progress.save()) this.showTip(word(this.menuLang,
+        'Name saved for this session only.','नाम सिर्फ़ इस सत्र तक रहेगा।','नाम एहि सत्र धरि रहत।'));
     });
     const cards = this.missionModalEl.querySelectorAll('.pjmc-mission-card');
     cards.forEach((card) => {
@@ -408,15 +357,41 @@ export class FlightHUD {
       });
     });
 
-    const closeBtn = this.missionModalEl.querySelector('#pjmc-mission-close');
-    closeBtn.addEventListener('click', () => this.callbacks.onExitExplore?.());
-
-    const backBtn = this.missionModalEl.querySelector('#pjmc-back-to-solar');
-    backBtn.addEventListener('click', () => this.callbacks.onExitExplore?.());
+    const exit = () => {
+      if (this.exitAnimation) return;
+      const sheet = this.missionModalEl.querySelector('.picker-sheet');
+      const finish = () => this.callbacks.onExitExplore?.();
+      if (!sheet.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finish();
+        return;
+      }
+      const animation = sheet.animate([{ opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(6px) scale(.98)' }], { duration: 125, easing: 'ease-in' });
+      this.exitAnimation = animation;
+      this.missionModalEl.inert = true;
+      animation.onfinish = () => {
+        if (this.exitAnimation !== animation) return;
+        this.exitAnimation = null;
+        this.missionModalEl.inert = false;
+        finish();
+      };
+    };
+    this.missionModalEl.querySelector('#pjmc-mission-close').onclick = exit;
+    this.missionModalEl.querySelector('#pjmc-back-to-solar').onclick = exit;
+    this.missionModalEl.addEventListener('keydown', event => {
+      if (event.key !== 'Tab') return;
+      const buttons = [...this.missionModalEl.querySelectorAll('button,input')]
+        .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+      const first = buttons[0], last = buttons[buttons.length - 1];
+      if (first && event.target === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    });
 
     const launchBtn = this.missionModalEl.querySelector('#pjmc-launch-btn');
     launchBtn.addEventListener('click', () => {
-      if (!this.progress.unlocked(this.selectedMissionId)) return;
+      if (this.exitAnimation || this.missionCategory === 'science' || !this.progress.unlocked(this.selectedMissionId)) return;
       this.closeMissionModal();
       this.callbacks.onSelectMission?.(this.selectedMissionId);
     });
@@ -430,7 +405,7 @@ export class FlightHUD {
         tabs[next].click(); tabs[next].focus();
       });
     });
-    this.selectMissionCategory('missions');
+    this.selectMissionCategory(this.missionCategory);
   }
 
   selectMissionCard(id) {
@@ -453,16 +428,24 @@ export class FlightHUD {
       challenge_05: ['Collect the marked asteroid samples.','चिह्नित क्षुद्रग्रहों से नमूने जुटाएँ।','चिह्नित क्षुद्रग्रह सँ नमूना जुटाउ।'],
       challenge_06: ['Align the laser communication link.','लेज़र संचार की दिशा मिलाएँ।','लेजर सम्पर्कक दिशा मिलाउ।']
     };
-    const free = t('Free flight','मुक्त उड़ान','स्वतन्त्र उड़ान');
+    const free = id === 'free_flight';
     brief.querySelector('p').textContent = challenges[id] ? t(...challenges[id]) :
       id === 'free_flight' ? t('Explore at your own pace.','अपनी गति से सौरमंडल देखें।','अपन गति सँ सौरमंडल देखू।') :
       t('Collect '+gold+' PJMC Gold, fly through the meteor shower and answer the question.',
         gold+' PJMC गोल्ड जुटाएँ, उल्का-वर्षा पार करें और सवाल का उत्तर दें।',
         gold+' PJMC गोल्ड जुटाउ, उल्का-वर्षा पार करू आ प्रश्नक उत्तर दिअ।');
-    brief.querySelector('span').textContent = id === 'free_flight' ? free : mission.reward+' · 3 ★'+(mission.duration ? ' · '+mission.duration : '');
-    const best = this.progress.data.flights[mission.id]?.best;
-    if (best) brief.querySelector('span').textContent += ` · Best ${best.seconds}s · ${best.medal} (this device)`;
-    this.missionModalEl.querySelector('#pjmc-launch-btn').textContent = `${t('Launch','लॉन्च','उड़ान')} ${mission.num} ↗`;
+    const reward = brief.querySelector('.picker-reward');
+    reward.hidden = free;
+    reward.replaceChildren();
+    if (!free) {
+      const [badge, stars, ...details] = rewardLine(mission, this.progress.data.flights[id]?.best, language());
+      reward.append(badge + ' · ' + stars + ' ');
+      reward.insertAdjacentHTML('beforeend', icon('star',15));
+      if (details.length) reward.append(' · ' + details.join(' · '));
+    }
+    const launch = this.missionModalEl.querySelector('#pjmc-launch-btn span');
+    const action = this.progress.data.badges[id] ? t('Replay','फिर खेलें','फेर खेलू') : t('Launch','लॉन्च','उड़ान');
+    launch.textContent = free ? t(...flightNames[id]) : action + ' ' + mission.num;
   }
 
   selectMissionCategory(category) {
@@ -479,7 +462,7 @@ export class FlightHUD {
     this.missionModalEl.querySelector('.mission-brief').hidden = science;
     this.missionModalEl.querySelector('#pjmc-launch-btn').hidden = science;
     const lang = language();
-    this.missionModalEl.querySelector('#tab-science').textContent = word(lang,'Science Missions','विज्ञान मिशन','विज्ञान अभियान');
+    this.missionModalEl.dataset.category = category;
     if (science) {
       const picker = document.createElement('div');
       picker.className = 'science-picker';
@@ -491,7 +474,12 @@ export class FlightHUD {
         const button = document.createElement('button');
         button.className = 'science-choice';
         button.type = 'button';
-        button.textContent = word(lang,...names) + (this.progress.data.science?.[id] ? ' ✓' : '');
+        const completed = Boolean(this.progress.data.science?.[id]);
+        button.dataset.complete = String(completed);
+        button.dataset.science = id;
+        button.innerHTML = scienceCard(id, names, completed, lang);
+        button.setAttribute('aria-label', word(lang,...names) +
+          (completed ? word(lang,', completed',', पूरा',', पूर्ण') : ''));
         button.onclick = () => this.callbacks.onScienceMission?.(id,button);
         (['launch','landing','rover'].includes(id) ? mars : picker).append(button);
       }
@@ -523,10 +511,10 @@ export class FlightHUD {
 
         <div class="pjmc-pause-options">
           <button type="button" class="pjmc-btn-primary" id="pjmc-pause-resume">
-            ▶ RESUME FLIGHT
+            ${icon('play')} Resume
           </button>
           <button type="button" class="pjmc-btn-secondary" id="pjmc-pause-restart">
-            ↺ RESTART MISSION
+            ${icon('retry')} Restart mission
           </button>
           <button type="button" class="pjmc-btn-secondary" id="pjmc-pause-settings">
             ⚙ FLIGHT CONTROLS SETTINGS
@@ -630,7 +618,7 @@ export class FlightHUD {
             FREE FLIGHT
           </button>
           <button type="button" class="pjmc-btn-primary" id="pjmc-vic-next">
-            NEXT MISSION →
+            Next mission ${icon('next')}
           </button>
         </div>
         <div class="pjmc-victory-footer-note">POWERED BY PAWAN JHA MATHEMATICS CLASSES</div>
@@ -659,14 +647,16 @@ export class FlightHUD {
       <span class="pjmc-sub-title">READY FOR YOUR FIRST FLIGHT</span><h2>You're ready, Pilot.</h2>
       <p>✓ दिशा बदलना &nbsp; ✓ Speed बढ़ाना<br>✓ Brake लगाना &nbsp; ✓ Capsule collect करना</p>
       <p>अब mission में यही controls इस्तेमाल करें। Practice से stars नहीं जुड़ते।</p>
-      <button class="pjmc-btn-primary" type="button">Choose a mission ↗</button></div>`;
+      <button class="pjmc-btn-primary" type="button">Choose a mission ${icon('next')}</button></div>`;
     this.trainingModal.querySelector('button').onclick = () => this.callbacks.onTrainingContinue?.();
     this.root.append(this.trainingModal);
   }
 
   showTrainingComplete(hasNext) {
     const button = this.trainingModal.querySelector('button');
-    button.textContent = hasNext ? 'Launch selected mission ↗' : 'Choose a mission ↗';
+    button.textContent = hasNext ? word(language(),'Launch selected mission','चुना मिशन शुरू करें','चुनल अभियान शुरू करू') :
+      word(language(),'Choose a mission','मिशन चुनें','अभियान चुनू');
+    button.insertAdjacentHTML('beforeend', ' ' + icon('next'));
     this.trainingModal.style.display = 'flex'; button.focus();
   }
   hideTrainingComplete() { this.trainingModal.style.display = 'none'; }
@@ -729,7 +719,7 @@ export class FlightHUD {
     this.portraitBanner.innerHTML = `
       <span class="pjmc-rotate-icon">📱 ↺</span>
       <span>Rotate to <strong>Landscape</strong> for optimal space flight controls</span>
-      <button type="button" class="pjmc-hint-dismiss">✕</button>
+      <button type="button" class="pjmc-hint-dismiss" aria-label="Close">${icon('close')}</button>
     `;
     this.root.appendChild(this.portraitBanner);
 
@@ -768,19 +758,17 @@ export class FlightHUD {
 
   localizeMenu() {
     const lang=language(), t=(...s)=>word(lang,...s);
-    const menu=this.missionModalEl;
-    menu.querySelector('.pjmc-modal-title').textContent=t('Choose your mission','मिशन चुनें','अभियान चुनू');
-    menu.querySelector('.student-pilot-name span').textContent=t('Pilot','पायलट','पायलट');
-    menu.querySelector('#student-pilot-name').placeholder=t('Your name','आपका नाम','अहाँक नाम');
-    menu.querySelector('.pjmc-mission-briefing-label').textContent=t('Collect Gold. Discover more.','गोल्ड जुटाएँ और ग्रहों की खोज करें।','गोल्ड जुटाउ आ ग्रहक खोज करू।');
-    menu.querySelector('.practice-button').textContent=t('Practice','अभ्यास','अभ्यास')+' · 30 s';
-    menu.querySelector('#tab-missions').firstChild.textContent=t('Missions ','मिशन ','अभियान ');
-    menu.querySelector('#tab-challenges').firstChild.textContent=t('Challenges ','चुनौतियाँ ','चुनौती ');
-    menu.querySelector('#pjmc-back-to-solar').textContent=t('← Back','← वापस','← पाछाँ');
-    for(const card of menu.querySelectorAll('.pjmc-mission-card')){
-      const names=flightNames[card.dataset.id];
-      if(names)card.querySelector('h3').textContent=t(...names);
+    if (this.menuLang !== lang) {
+      this.missionModalEl.remove();
+      this.buildMissionModal();
     }
+    const pause = this.telemetryEl.querySelector('#pjmc-hud-pause-btn');
+    pause.title = t('Pause','रोकें','रोकू');
+    pause.setAttribute('aria-label', pause.title);
+    const next = this.victoryModalEl.querySelector('#pjmc-vic-next');
+    next.textContent = t('Next mission','अगला मिशन','अगिला अभियान');
+    next.insertAdjacentHTML('beforeend', ' ' + icon('next'));
+    this.victoryModalEl.querySelector('#pjmc-vic-free').textContent = t(...flightNames.free_flight);
     const controls = [
       ['#pjmc-pause-resume','Resume','जारी रखें','जारी राखू'],
       ['#pjmc-pause-restart','Restart mission','मिशन फिर शुरू करें','अभियान फेर शुरू करू'],
@@ -790,37 +778,46 @@ export class FlightHUD {
       ['#student-photo','Take photo','फ़ोटो लें','फोटो लिअ'],
       ['#pjmc-pause-exit','Return to solar system','सौरमंडल पर लौटें','सौरमंडल दिस लौटू']
     ];
-    for(const [selector,...words] of controls)this.pauseModalEl.querySelector(selector).textContent=t(...words);
+    const symbols = { '#pjmc-pause-resume':'play', '#pjmc-pause-restart':'retry', '#pjmc-pause-exit':'back' };
+    for (const [selector,...words] of controls) {
+      const button = this.pauseModalEl.querySelector(selector);
+      button.textContent = t(...words);
+      if (symbols[selector]) button.insertAdjacentHTML('afterbegin', icon(symbols[selector]) + ' ');
+    }
     this.pauseModalEl.querySelector('h2').textContent=t('Flight paused','उड़ान रुकी है','उड़ान रुकल अछि');
     this.telemetryEl.querySelector('.pjmc-target-row .pjmc-label-dim').textContent=t('Target','लक्ष्य','लक्ष्य');
     this.telemetryEl.querySelector('.pjmc-dist-row .pjmc-label-dim').textContent=t('Distance','दूरी','दूरी');
   }
 
   openMissionModal() {
+    this.cancelMenuExit();
     this.localizeMenu();
-    const t=(...s)=>word(language(),...s);
     this.meteorPanel.hidden=true;this.meteorMarker.hidden=true;
     this.updateChallengeHUD({ visible: false });
     const count = Object.keys(LESSONS).length;
-    this.missionModalEl.querySelector('#student-progress-summary').textContent = `${this.progress.stars} ★ / ${count * 3} • ${Object.keys(this.progress.data.badges).length}/${count} ${t('missions complete','मिशन पूरे','अभियान पूरा')}`;
-    this.missionModalEl.querySelectorAll('.pjmc-mission-card').forEach((card, index) => {
-      const unlocked = this.progress.unlocked(card.dataset.id);
-      card.dataset.locked = String(!unlocked);
-      const button = card.querySelector('button');
-      button.disabled = !unlocked;
-      button.textContent = unlocked ? t('Select mission','चुनें','चुनू') : t('Locked','लॉक','बन्द');
-      button.setAttribute('aria-pressed', String(card.classList.contains('active-card')));
-      card.querySelector('.mission-status').textContent = this.progress.data.badges[card.dataset.id] ? t('✓ Completed','✓ पूरा','✓ पूर्ण') : unlocked ? t('Ready','तैयार','तैयार') : '🔒';
-    });
+    const done = Object.keys(LESSONS).filter(id => this.progress.data.badges[id]).length;
+    this.missionModalEl.querySelector('#student-progress-summary').innerHTML =
+      progressMarkup(this.progress.stars, count, done, this.menuLang);
+    this.missionModalEl.querySelectorAll('.pjmc-mission-card').forEach(card =>
+      updateCard(card, this.progress, this.menuLang));
     this.selectMissionCategory(this.missionCategory);
     this.show();
     this.missionModalEl.style.display = 'flex';
+    this.missionModalEl.querySelector('[aria-selected="true"]').focus({ preventScroll: true });
+    this.missionModalEl.querySelector('.active-card:not([hidden])')?.scrollIntoView({ block: 'nearest' });
     if (window.parent !== window) window.parent.postMessage({type:'pjmc:overlay',open:true},'https://shivamonline.gt.tc');
     this.telemetryEl.style.display = 'none';
     this.navArrowEl.style.display = 'none';
   }
 
+  cancelMenuExit() {
+    this.exitAnimation?.cancel();
+    this.exitAnimation = null;
+    this.missionModalEl.inert = false;
+  }
+
   closeMissionModal() {
+    this.cancelMenuExit();
     this.missionModalEl.style.display = 'none';
     if (window.parent !== window) window.parent.postMessage({type:'pjmc:overlay',open:false},'https://shivamonline.gt.tc');
     this.telemetryEl.style.display = 'flex';
@@ -837,7 +834,10 @@ export class FlightHUD {
   setPauseBlocked(blocked) {
     const button = this.pauseModalEl.querySelector('#pjmc-pause-resume');
     button.disabled = blocked;
-    button.textContent = blocked ? 'Close overlay to resume' : '▶ RESUME FLIGHT';
+    button.textContent = blocked
+      ? word(language(),'Close overlay to resume','जारी रखने के लिए पैनल बंद करें','जारी रखबाक लेल पैनल बन्द करू')
+      : word(language(),'Resume','जारी रखें','जारी राखू');
+    button.insertAdjacentHTML('afterbegin', icon('play') + ' ');
   }
 
   showVictoryModal(mission, elapsedSec, record) {
@@ -941,6 +941,7 @@ export class FlightHUD {
   }
 
   destroy() {
+    this.cancelMenuExit();
     clearTimeout(this.tipTimer);
     this.root.remove();
   }
