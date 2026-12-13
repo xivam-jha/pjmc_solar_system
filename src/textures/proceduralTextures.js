@@ -467,7 +467,7 @@ function generateRingTexture({
 /* Glow sprites                                                        */
 /* ------------------------------------------------------------------ */
 
-/** Radial-gradient sprite used for the Sun corona and Milky Way haze. */
+/** Radial-gradient sprite for the Milky Way haze. */
 function generateGlowTexture(stops) {
   const size = 256;
   const canvas = document.createElement('canvas');
@@ -529,13 +529,6 @@ export async function createTextureSet(onProgress = () => {}) {
   await next('THE SUN');
   const sunImg = (await planetTextureManager.load('/textures/planets/sun/2k_sun.jpg')) || (await loadRealisticTexture('/textures/sun.jpg'));
   set.sun = sunImg || generateSunTexture();
-  set.corona = generateGlowTexture([
-    [0.0, 'rgba(255,255,255,1)'],
-    [0.12, 'rgba(255,228,170,0.85)'],
-    [0.3, 'rgba(255,160,60,0.32)'],
-    [0.6, 'rgba(255,110,30,0.08)'],
-    [1.0, 'rgba(255,80,20,0)'],
-  ]);
   set.softGlow = generateGlowTexture([
     [0.0, 'rgba(255,255,255,0.9)'],
     [0.4, 'rgba(220,228,255,0.35)'],

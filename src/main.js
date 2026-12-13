@@ -579,7 +579,7 @@ async function init() {
 
     console.info(
 
-      'Bloom post-processing unavailable, falling back to sprite glow.',
+      'Bloom post-processing unavailable, using direct rendering.',
 
       err
     );

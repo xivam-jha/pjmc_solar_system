@@ -48,7 +48,7 @@ async function checkBrowser(t, fixture, sizes, flags) {
     const script = output.find(item => item.type === 'chunk');
     const style = output.find(item => item.fileName.endsWith('.css'));
     writeFileSync(join(dir,'ui.js'), script.code);
-    writeFileSync(join(dir,'ui.css'), style.source);
+    writeFileSync(join(dir,'ui.css'), style?.source ?? '');
     const file = join(dir, 'index.html');
     // Desktop Chrome may enforce a minimum window width. Use an exact inner
     // viewport for each phone, independent of window decorations or the host OS.
@@ -82,3 +82,6 @@ test('Mission interactions and responsive layout in Chrome', { timeout: 60000 },
 test('Planet light header, localization and WebGL day/night pixels in Chrome', { timeout: 60000 }, t =>
   checkBrowser(t, 'planetLighting.js', [[320,568],[375,690],[1280,900]],
     ['--use-gl=angle','--use-angle=swiftshader']));
+
+test('Solar plasma stays close to the limb without washing out the disk in WebGL', { timeout: 30000 }, t =>
+  checkBrowser(t, 'solarLimb.js', [[375,690]], ['--use-gl=angle','--use-angle=swiftshader']));

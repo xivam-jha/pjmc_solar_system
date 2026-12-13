@@ -1,10 +1,4 @@
-/**
- * The Sun: an emissive procedural & real-texture surface with animated
- * turbulence, limb darkening, a dynamic 3D solar prominence flame shell
- * with leaping tongues of fire, eruptive magnetic coronal loops, and
- * layered additive corona sprites.
- */
-
+/** Textured photosphere and a shallow, animated layer of solar plasma. */
 import * as THREE from 'three';
 import { getSphereGeometry } from './Planet.js';
 
@@ -41,13 +35,10 @@ const FRAGMENT = /* glsl */ `
     vec4 s2 = texture2D(uMap, uv2);
     vec3 photoColor = mix(s1.rgb, s2.rgb, 0.35);
 
-    // Dynamic solar flares and granulation highlights
+    // Keep the surface granulation below the scene bloom threshold.
     float lum = dot(photoColor, vec3(0.299, 0.587, 0.114));
     vec3 fiery = mix(vec3(1.0, 0.38, 0.02), vec3(1.0, 0.95, 0.72), smoothstep(0.18, 0.88, lum));
-    vec3 col = mix(photoColor * 1.0, fiery, 0.35);
-
-    // Flare spots above threshold for UnrealBloom pass (softened by 50%)
-    col += vec3(1.0, 0.85, 0.5) * pow(max(lum - 0.7, 0.0) * 1.8, 2.0);
+    vec3 col = mix(photoColor, fiery, 0.35);
 
     // Limb darkening for spherical depth
     float ndv = clamp(dot(normalize(vNormalV), normalize(vViewV)), 0.0, 1.0);
@@ -56,23 +47,19 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-/* ------------------------------------------------------------------ */
-/* Prominence Flame Shell Shaders (3D Animated Leaping Fire)           */
-/* ------------------------------------------------------------------ */
+const PLASMA_RADIUS = 1.08;
 
 const PROMINENCE_VERTEX = /* glsl */ `
-  varying vec2 vUv;
-  varying vec3 vNormalV;
-  varying vec3 vViewV;
-  varying vec3 vPosition;
+  varying vec3 vSurface;
+  varying vec3 vRay;
   #include <common>
   #include <logdepthbuf_pars_vertex>
   void main() {
-    vUv = uv;
-    vPosition = position;
-    vNormalV = normalize(normalMatrix * normal);
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    vViewV = -mv.xyz;
+    // Uniform solar scale: multiplying the row vector by the model-view
+    // rotation puts the ray back in the spinning Sun's local coordinates.
+    vRay = mv.xyz * mat3(modelViewMatrix);
+    vSurface = position;
     gl_Position = projectionMatrix * mv;
     #include <logdepthbuf_vertex>
   }
@@ -80,10 +67,8 @@ const PROMINENCE_VERTEX = /* glsl */ `
 
 const PROMINENCE_FRAGMENT = /* glsl */ `
   uniform float uTime;
-  varying vec2 vUv;
-  varying vec3 vNormalV;
-  varying vec3 vViewV;
-  varying vec3 vPosition;
+  varying vec3 vSurface;
+  varying vec3 vRay;
   #include <common>
   #include <logdepthbuf_pars_fragment>
 
@@ -135,84 +120,48 @@ const PROMINENCE_FRAGMENT = /* glsl */ `
 
   void main() {
     #include <logdepthbuf_fragment>
-    float rim = 1.0 - abs(dot(normalize(vNormalV), normalize(vViewV)));
-    vec3 pos = vPosition * 2.5;
+    // Closest point on this viewing ray to the solar centre. Measure
+    // height in solar radii, not screen pixels or distance from the camera.
+    const float outerRadius = ${PLASMA_RADIUS};
+    vec3 ray = normalize(vRay);
+    vec3 limb = vSurface - ray * dot(vSurface, ray);
+    float radius = length(limb) * outerRadius;
+    float height = (radius - 1.0) / (outerRadius - 1.0);
+    float pixel = fwidth(height);
+    if (height < -0.025 || height >= 1.0) discard;
 
-    // Dancing flame noise licking outwards
-    float n1 = snoise(pos + vec3(0.0, uTime * 0.45, uTime * 0.2));
-    float n2 = snoise(pos * 2.2 - vec3(uTime * 0.35, uTime * 0.5, 0.0));
-    float n3 = snoise(pos * 4.6 + vec3(uTime * 0.6, -uTime * 0.4, uTime * 0.5));
-    float flameNoise = n1 * 0.55 + n2 * 0.3 + n3 * 0.15;
+    vec3 foot = normalize(limb);
+    float h = max(height, 0.0);
+    float t = uTime * 0.20;
 
-    // Fiery tongues bursting along the solar limb
-    float flame = pow(rim, 1.7) * max(flameNoise + 0.38, 0.0) * 2.5;
-    float flareBurst = pow(max(n1 * n2, 0.0), 1.5) * pow(rim, 1.1) * 4.8;
-    flame += flareBurst;
+    // Long-lived active regions and quiet gaps. The footpoints follow
+    // the body's rotation while higher plasma bends and drifts outward.
+    float field = snoise(foot * 5.8 + vec3(0.0, 0.36 * t, 0.0));
+    float activity = smoothstep(-0.36, 0.62, field);
+    float roll = snoise(foot * 13.0 + vec3(h * 1.8 - t, 0.0, t * 0.3));
+    vec3 across = cross(foot, vec3(0.35, 0.86, -0.37));
+    vec3 bend = across * (0.065 * roll + 0.035 * field)
+              + cross(foot, across) * (0.035 * sin(t + 5.0 * h + field));
+    vec3 flow = normalize(foot + h * bend);
+    float plume = snoise(flow * 24.0 + vec3(0.0, h * 0.8 - t, t * 0.32));
+    float fibre = snoise(flow * 68.0 + vec3(t * 0.5, h * 2.5 - 1.6 * t, 0.0));
 
-    if (flame < 0.035) discard;
+    // Small, unresolved filaments fade instead of sparkling at long range.
+    float detail = 1.0 - smoothstep(0.18, 0.9, pixel);
+    float strands = smoothstep(-0.48, 0.68, plume + 0.34 * detail * fibre);
+    float reach = (0.18 + 0.78 * activity) * (0.18 + 0.82 * strands);
+    float taper = 1.0 - smoothstep(0.32 * reach, reach + 0.035, h);
+    float density = taper * (0.18 + 0.82 * activity) * (0.40 + 0.60 * strands);
+    density *= 1.0 - smoothstep(0.82, 0.99, h);
+    density *= 1.0 - smoothstep(0.7, 2.4, pixel);
+    if (density < 0.015) discard;
 
-    // Hot plasma gradient: incandescent yellow-white core -> golden flame -> deep ruby crimson tips
-    vec3 col = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.72, 0.1), smoothstep(0.15, 0.75, flame));
-    col = mix(col, vec3(1.0, 0.98, 0.8), smoothstep(0.75, 1.8, flame));
-
-    gl_FragColor = vec4(col * 1.0, clamp(flame * 0.55, 0.0, 1.0));
+    // Warm, denser roots grade into translucent red-orange tips.
+    float heat = clamp((1.0 - h) * (0.70 + 0.22 * strands + 0.08 * fibre * detail), 0.0, 1.0);
+    vec3 plasma = mix(vec3(0.72, 0.025, 0.004), vec3(1.0, 0.42, 0.046), heat * heat);
+    gl_FragColor = vec4(plasma, 0.68 * density);
   }
 `;
-
-/**
- * Procedural authentic arched solar prominence texture (magnetic fire loop).
- */
-function createProminenceLoopTexture() {
-  const size = 512;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-
-  ctx.clearRect(0, 0, size, size);
-
-  // Soft atmospheric flare gradient
-  const grad = ctx.createRadialGradient(size * 0.5, size * 0.6, 20, size * 0.5, size * 0.6, size * 0.45);
-  grad.addColorStop(0, 'rgba(255, 235, 150, 0.95)');
-  grad.addColorStop(0.25, 'rgba(255, 130, 25, 0.7)');
-  grad.addColorStop(0.55, 'rgba(255, 45, 10, 0.3)');
-  grad.addColorStop(0.85, 'rgba(160, 15, 0, 0.08)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, size, size);
-
-  // Main magnetic prominence arch
-  ctx.lineWidth = 14;
-  ctx.lineCap = 'round';
-  ctx.strokeStyle = 'rgba(255, 170, 45, 0.85)';
-  ctx.beginPath();
-  ctx.arc(size * 0.5, size * 0.62, size * 0.3, Math.PI * 0.96, Math.PI * 2.04);
-  ctx.stroke();
-
-  // Secondary bright inner filament
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = 'rgba(255, 240, 130, 0.98)';
-  ctx.beginPath();
-  ctx.arc(size * 0.51, size * 0.6, size * 0.36, Math.PI * 1.04, Math.PI * 1.96);
-  ctx.stroke();
-
-  // Eruptive plasma filaments licking outward
-  for (let i = 0; i < 38; i++) {
-    const a = Math.PI * (1.0 + Math.random() * 1.0);
-    const r1 = size * (0.24 + Math.random() * 0.1);
-    const r2 = r1 + size * (0.08 + Math.random() * 0.14);
-    ctx.lineWidth = 2 + Math.random() * 4;
-    ctx.strokeStyle = Math.random() > 0.45 ? 'rgba(255, 95, 20, 0.75)' : 'rgba(255, 220, 80, 0.92)';
-    ctx.beginPath();
-    ctx.moveTo(size * 0.5 + Math.cos(a) * r1, size * 0.6 + Math.sin(a) * r1);
-    ctx.lineTo(size * 0.5 + Math.cos(a + (Math.random() - 0.5) * 0.32) * r2, size * 0.6 + Math.sin(a) * r2);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
 
 export class Sun {
   constructor(data, textures) {
@@ -226,10 +175,11 @@ export class Sun {
     this.spinGroup = new THREE.Group();
     this.bodyGroup.add(this.spinGroup);
 
-    // 1. Core Sun Surface
+    // The opaque photosphere also occludes the far side of the plasma.
+    const time = { value: 0 };
     this.material = new THREE.ShaderMaterial({
       uniforms: {
-        uTime: { value: 0 },
+        uTime: time,
         uMap: { value: textures.sun },
       },
       vertexShader: VERTEX,
@@ -239,70 +189,19 @@ export class Sun {
     this.surfaceMesh.userData.bodyId = data.id;
     this.spinGroup.add(this.surfaceMesh);
 
-    // 2. Dynamic 3D Prominence Flame Shell (Aag ki lapte)
+    // One back-facing shell. No camera-facing sprites, additive halos
+    // or line bursts. Opaque foreground bodies still win the depth test.
     this.prominenceMaterial = new THREE.ShaderMaterial({
-      uniforms: {
-        uTime: { value: 0 },
-      },
+      uniforms: { uTime: time },
       vertexShader: PROMINENCE_VERTEX,
       fragmentShader: PROMINENCE_FRAGMENT,
-      side: THREE.DoubleSide,
+      side: THREE.BackSide,
       transparent: true,
-      blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.prominenceMesh = new THREE.Mesh(getSphereGeometry(64), this.prominenceMaterial);
-    this.prominenceMesh.scale.setScalar(1.18);
+    this.prominenceMesh = new THREE.Mesh(this.surfaceMesh.geometry, this.prominenceMaterial);
+    this.prominenceMesh.scale.setScalar(PLASMA_RADIUS);
     this.spinGroup.add(this.prominenceMesh);
-
-    // 3. Eruptive Magnetic Coronal Prominence Arches (Loops around the solar perimeter)
-    const loopTex = createProminenceLoopTexture();
-    this.prominenceLoops = [];
-    const loopCount = 8;
-    for (let i = 0; i < loopCount; i++) {
-      const angle = (i / loopCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.3;
-      const mat = new THREE.SpriteMaterial({
-        map: loopTex,
-        color: 0xffaa44,
-        transparent: true,
-        opacity: 0.38 + Math.random() * 0.15,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const sprite = new THREE.Sprite(mat);
-      const dist = 1.08 + Math.random() * 0.08;
-      sprite.position.set(Math.cos(angle) * dist, (Math.random() - 0.5) * 0.3, Math.sin(angle) * dist);
-      const baseScale = 1.5 + Math.random() * 0.6;
-      sprite.scale.set(baseScale, baseScale, 1);
-      sprite.userData = {
-        baseScale,
-        speed: 0.8 + Math.random() * 0.7,
-        phase: Math.random() * Math.PI * 2,
-        initialAngle: angle,
-      };
-      this.spinGroup.add(sprite);
-      this.prominenceLoops.push(sprite);
-    }
-
-    // 4. Layered corona sprites (Atmospheric glow softened by 50%)
-    const coronaLayers = [
-      { scale: 2.3, color: 0xffdfaa, opacity: 0.30 },
-      { scale: 3.3, color: 0xff9933, opacity: 0.11 },
-      { scale: 5.2, color: 0xff5511, opacity: 0.045 },
-    ];
-    for (const layer of coronaLayers) {
-      const mat = new THREE.SpriteMaterial({
-        map: textures.corona,
-        color: layer.color,
-        transparent: true,
-        opacity: layer.opacity,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(layer.scale, layer.scale, 1);
-      this.spinGroup.add(sprite);
-    }
   }
 
   get radiusWorld() {
@@ -320,16 +219,6 @@ export class Sun {
     this.spinGroup.scale.setScalar(r);
     this.spinGroup.rotation.y = (2 * Math.PI * daysSinceJ2000 * 24) / this.data.rotationPeriodHours;
 
-    // Advance dynamic time for surface and flame shaders
     this.material.uniforms.uTime.value += dt;
-    this.prominenceMaterial.uniforms.uTime.value += dt;
-
-    // Animate leaping prominence flame loops (breathing scale & pulsating flare)
-    const t = this.prominenceMaterial.uniforms.uTime.value;
-    for (const loop of this.prominenceLoops) {
-      const s = loop.userData.baseScale * (1.0 + 0.16 * Math.sin(t * loop.userData.speed + loop.userData.phase));
-      loop.scale.set(s, s, 1);
-      loop.material.opacity = 0.32 + 0.15 * Math.sin(t * loop.userData.speed * 1.3 + loop.userData.phase);
-    }
   }
 }
