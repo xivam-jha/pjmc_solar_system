@@ -6,6 +6,9 @@
  */
 
 import * as THREE from 'three';
+import { researchCentre, disposeModel } from '../objects/SpaceModels.js';
+import { language, word } from '../science/language.js';
+import { getMonogramSvg } from '../config/brand.js';
 import { audioSystem } from './AudioSystem.js';
 
 export class LaunchSequence {
@@ -14,6 +17,7 @@ export class LaunchSequence {
     this.camera = camera;
     this.rocket = rocket;
     this.onComplete = onComplete;
+    this.sound = audioSystem;
 
     this.active = false;
     this.elapsed = 0;
@@ -36,7 +40,20 @@ export class LaunchSequence {
     });
     const base = new THREE.Mesh(baseGeo, baseMat);
     base.position.y = -0.06;
-    this.gantryGroup.add(base);
+    this.gantryGroup.add(base, researchCentre());
+    // One softly feathered cloud layer. No engine flame before ignition.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    const fade = ctx.createRadialGradient(32,32,0,32,32,32);
+    fade.addColorStop(0,'#f2f4ffbf'); fade.addColorStop(1,'#bbcfe000');
+    ctx.fillStyle = fade; ctx.fillRect(0,0,64,64);
+    this.vapour = new THREE.Points(new THREE.BufferGeometry(),
+      new THREE.PointsMaterial({map:new THREE.CanvasTexture(canvas),size:.54,transparent:true,depthWrite:false}));
+    this.vapour.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(72),3));
+    this.vapour.frustumCulled = false;
+    this.vapour.visible = false;
+    this.gantryGroup.add(this.vapour);
 
     // Launch ring with blue neon perimeter lights
     const ringGeo = new THREE.TorusGeometry(0.58, 0.02, 6, 24);
@@ -91,7 +108,8 @@ export class LaunchSequence {
     this.brandHeaderEl = document.createElement('div');
     this.brandHeaderEl.className = 'pjmc-launch-brand-tag';
     this.brandHeaderEl.innerHTML = `
-      <span class="launch-brand-lead">PJMC STUDENT SPACE PROGRAM</span>
+      ${getMonogramSvg(42)}
+      <span class="launch-brand-lead">PJMC SPACE RESEARCH CENTRE</span>
       <span class="launch-brand-sub">SPACECRAFT PJMC-01 • PAWAN JHA MATHEMATICS CLASSES</span>
     `;
 
@@ -112,6 +130,13 @@ export class LaunchSequence {
   /** Start launch countdown & liftoff on Earth */
   start(earthPosition, onCompleteOrRadius, maybeSkip) {
     this.active = true;
+    this.vapour.visible = false;
+    this.countdownEl.classList.remove('liftoff');
+    const t = (...words) => word(language(),...words);
+    this.skipBtn.textContent = t('Skip intro','आगे बढ़ें','आगाँ बढ़ू') + '  ↗';
+    this.skipBtn.ariaLabel = this.skipBtn.textContent;
+    this.liftoff = t('Liftoff','प्रक्षेपण','प्रक्षेपण');
+    this.ascent = t('Entering orbit','कक्षा की ओर','कक्षा दिस');
     this.elapsed = 0;
     this.stage = 0;
     this.countdownSeconds = 5;
@@ -175,14 +200,26 @@ export class LaunchSequence {
     this.overlay.classList.remove('hidden');
     this.overlay.classList.add('active');
     this.countdownEl.textContent = '5';
-    this.statusEl.textContent = 'IGNITION SEQUENCE INITIALIZED';
+    this.statusEl.textContent = t('Countdown','उलटी गिनती','उलटा गिनती');
 
-    audioSystem.playBeep(880, 0.18);
+    this.sound.playBeep(880, 0.18);
   }
 
   update(dt) {
     if (!this.active) return;
     this.elapsed += dt;
+    const time = this.elapsed - 3.3;
+    this.vapour.visible = time > 0 && time < 3.5;
+    if (this.vapour.visible) {
+      const positions = this.vapour.geometry.attributes.position;
+      for (let i=0;i<positions.count;i++) {
+        const age = (time*.74+i*.387)%1, angle = i*2.4;
+        const r = .18 + age*(time<1.7 ? .52 : 1.15);
+        positions.setXYZ(i,r*Math.cos(angle),.07+age*age*.4,r*Math.sin(angle));
+      }
+      positions.needsUpdate = true;
+      this.vapour.material.opacity = Math.min(.68,time*.5,(3.5-time)*.55);
+    }
 
     // Stage 0: 5-second countdown with orbital camera sweep
     if (this.stage === 0) {
@@ -193,7 +230,7 @@ export class LaunchSequence {
         this.countdownEl.classList.remove('pulse');
         void this.countdownEl.offsetWidth; // re-trigger animation
         this.countdownEl.classList.add('pulse');
-        audioSystem.playBeep(880, 0.18);
+        this.sound.playBeep(880, 0.18);
       }
 
       // Camera gentle orbit around the rocket showing the sunlit Earth below
@@ -212,12 +249,12 @@ export class LaunchSequence {
       if (this.elapsed >= 5.0) {
         // LIFTOFF!
         this.stage = 1;
-        this.countdownEl.textContent = 'LIFTOFF!';
+        this.countdownEl.textContent = this.liftoff;
         this.countdownEl.classList.add('liftoff');
-        this.statusEl.textContent = 'MAIN ENGINES AT FULL POWER';
-        audioSystem.playBeep(1760, 0.5);
-        audioSystem.startEngine();
-        audioSystem.setEngineThrottle(1.0, true);
+        this.statusEl.textContent = this.ascent;
+        this.sound.playBeep(1760, 0.5);
+        this.sound.startEngine();
+        this.sound.setEngineThrottle(1.0, true);
         if (this.rocket) {
           this.rocket.update(dt, 1.0, 1.0, true);
         }
@@ -255,7 +292,7 @@ export class LaunchSequence {
     if (this.rocket) {
       this.rocket.update(0.016, 0.0, 0.0, false);
     }
-    audioSystem.setEngineThrottle(0.0, false);
+    this.sound.setEngineThrottle(0.0, false);
     this.stop();
     if (this.onSkip) {
       this.onSkip();
@@ -286,8 +323,8 @@ export class LaunchSequence {
       this.rocket.update(0.016, 0.0, 0.0, false);
     }
 
-    audioSystem.startEngine();
-    audioSystem.setEngineThrottle(0.0, false);
+    this.sound.startEngine();
+    this.sound.setEngineThrottle(0.0, false);
 
     this.onComplete?.(
       this.rocket ? this.rocket.root.position : orbitPos,
@@ -298,7 +335,7 @@ export class LaunchSequence {
   destroy() {
     this.stop();
     this.overlay.remove();
-    this.scene.remove(this.gantryGroup);
+    disposeModel(this.gantryGroup);
   }
 
   dispose() {

@@ -28,14 +28,42 @@ export const LESSONS = {
   ...CHALLENGE_LESSONS,
 };
 
+// The passport is a device-local souvenir. Never use an account ID on a card.
+function serial() {
+  const bytes = new Uint8Array(8);
+  if (globalThis.crypto?.getRandomValues) globalThis.crypto.getRandomValues(bytes);
+  else for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  return Array.from(bytes, n => n.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+const validSerial = value => typeof value === 'string' && /^[0-9A-F]{16}$/.test(value);
+const validDate = value => Number.isSafeInteger(value) && value > 0 && value <= 8640000000000000;
+function restorePassport(saved) {
+  const visits = {};
+  for (const [id, when] of Object.entries(saved?.visits || {}).slice(0, 40)) {
+    if (/^[a-z]{2,16}$/.test(id) && validDate(when)) visits[id] = when;
+  }
+  const issued = {};
+  for (const id of [...Object.keys(LESSONS), ...Object.keys(scienceMissions)]) {
+    const card = saved?.issued?.[id];
+    if (validSerial(card?.code) && validDate(card.date)) {
+      issued[id] = { code: card.code, date: card.date,
+        medal: ['Gold','Silver','Bronze'].includes(card.medal) ? card.medal : null };
+    }
+  }
+  return { pilot: validSerial(saved?.pilot) ? saved.pilot : serial(),
+    signPhotos: saved?.signPhotos === true, visits, issued };
+}
+
 export class StudentProgress {
   constructor() {
     this.student = getAuthenticatedStudent();
     this.storageKey = this.student ? `${STORAGE_KEY}:student:${this.student.id}` : STORAGE_KEY;
-    this.data = { name: 'Pilot', badges: {}, pending: {}, photos: [], color: '#e8ecf1', skin: null, trainingSeen: false, trainingDone: false, flights: {}, science: {} };
+    this.data = { name: 'Pilot', badges: {}, pending: {}, photos: [], color: '#e8ecf1', skin: null, trainingSeen: false, trainingDone: false, flights: {}, science: {}, passport: restorePassport() };
     try {
       const saved = JSON.parse(localStorage.getItem(this.storageKey));
       if (saved && typeof saved === 'object') {
+        this.data.passport = restorePassport(saved.passport);
         this.data.name = typeof saved.name === 'string' ? saved.name.slice(0, 24) : 'Pilot';
         this.data.badges = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.badges?.[id]).map(id => [id, true]));
         this.data.pending = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.pending?.[id]).map(id => [id, true]));
@@ -59,6 +87,27 @@ export class StudentProgress {
       this.syncOnline();
     }
   }
+  visit(id) {
+    if (!/^[a-z]{2,16}$/.test(id)) return;
+    const visits = this.data.passport.visits;
+    if (Object.hasOwn(visits, id)) return;
+    visits[id] = Date.now();
+    this.save();
+  }
+
+  // Unlock only after a verified lesson answer or a science success. Profiles
+  // predating the passport get their issue date when the card is first opened.
+  certificate(id, persist = true) {
+    const flight = Object.hasOwn(LESSONS, id) && this.data.badges[id] === true;
+    if (!flight && !(Object.hasOwn(scienceMissions, id) && this.data.science[id] === true)) return null;
+    const { issued } = this.data.passport;
+    if (!issued[id]) {
+      issued[id] = { code: serial(), date: Date.now(),
+        medal: flight ? this.data.flights[id]?.last?.medal || null : null };
+      if (persist) this.save();
+    }
+    return issued[id];
+  }
   get stars() { return Object.keys(this.data.badges).length * 3; }
   get skin() { return FLIGHT_SKINS.find(s => s.id === this.data.skin && this.data.badges[s.mission]) || null; }
   selectSkin(id) {
@@ -78,6 +127,7 @@ export class StudentProgress {
   completeScience(id) {
     if (!Object.hasOwn(scienceMissions,id)) return false;
     this.data.science[id] = true;
+    this.certificate(id, false);
     return this.save();
   }
   finishTraining(completed = true) {
@@ -90,8 +140,9 @@ export class StudentProgress {
     catch { return false; }
   }
   award(id) {
-    if (LESSONS[id]) {
+    if (Object.hasOwn(LESSONS, id)) {
       this.data.badges[id] = true;
+      this.certificate(id, false);
       if (this.student) this.data.pending[id] = true;
     }
     const saved = this.save();

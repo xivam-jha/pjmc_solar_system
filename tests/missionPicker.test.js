@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -47,7 +47,11 @@ async function checkBrowser(t, fixture, sizes, flags) {
     const output = [result].flat().flatMap(r => r.output);
     const script = output.find(item => item.type === 'chunk');
     const style = output.find(item => item.fileName.endsWith('.css'));
-    writeFileSync(join(dir,'ui.js'), script.code);
+    // File-URL canvases are not origin-clean. Use the same actual PNG inline
+    // for the certificate round-trip without needing a local server.
+    const code = fixture === 'passportBrowser.js' ? script.code.replaceAll('./pjmc-logo.png',
+      'data:image/png;base64,'+readFileSync(new URL('../public/pjmc-logo.png',import.meta.url)).toString('base64')) : script.code;
+    writeFileSync(join(dir,'ui.js'), code);
     writeFileSync(join(dir,'ui.css'), style?.source ?? '');
     const file = join(dir, 'index.html');
     // Desktop Chrome may enforce a minimum window width. Use an exact inner
@@ -85,3 +89,7 @@ test('Planet light header, localization and WebGL day/night pixels in Chrome', {
 
 test('Solar plasma stays close to the limb without washing out the disk in WebGL', { timeout: 30000 }, t =>
   checkBrowser(t, 'solarLimb.js', [[375,690]], ['--use-gl=angle','--use-angle=swiftshader']));
+
+test('Space Passport, certificates, launch controls and 3D preview on mobile and desktop', {timeout:60000}, t =>
+  checkBrowser(t, 'passportBrowser.js', [[320,568],[568,320],[1280,900]],
+    ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']));

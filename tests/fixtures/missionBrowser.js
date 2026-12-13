@@ -1,3 +1,4 @@
+import '../../src/branding.css';
 import '../../src/science/science.css';
 import '../../src/styles.css';
 import '../../src/appearance.css';

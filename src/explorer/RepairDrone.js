@@ -1,3 +1,4 @@
+import { plaque } from '../objects/SpaceModels.js';
 import * as THREE from 'three';
 
 const CAPACITY = 30;
@@ -18,6 +19,11 @@ export class RepairDrone {
     const body = new THREE.Mesh(new THREE.SphereGeometry(.19, 16, 10), shell);
     body.scale.set(1, .62, 1.2);
     this.craft.add(body);
+    this.craft.name = 'PJMC-RD01';
+    const id = plaque('PJMC-RD01', .26, .085);
+    id.position.set(0,.121,0);
+    id.rotation.x = -Math.PI / 2;
+    this.craft.add(id);
     const shroud = new THREE.TorusGeometry(.12, .033, 6, 16);
     const hub = new THREE.SphereGeometry(.055, 10, 6);
     for (const x of [-.22, .22]) {
@@ -90,7 +96,7 @@ export class RepairDrone {
       if (node.isMesh) { geometries.add(node.geometry); materials.add(node.material); }
     });
     geometries.forEach(geometry => geometry.dispose());
-    materials.forEach(material => material.dispose());
+    materials.forEach(material => { material.map?.dispose(); material.dispose(); });
     this.group.removeFromParent();
   }
 }

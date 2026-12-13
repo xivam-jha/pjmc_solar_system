@@ -1,3 +1,5 @@
+import { labHeader } from '../config/brand.js';
+import { certificateButton } from '../explorer/SpacePassport.js';
 import { missions, scienceSources } from "./catalog.js";
 import { word, language } from "./language.js";
 import { launchLab, roverLab } from "./MarsCampaign.js";
@@ -10,6 +12,7 @@ export function startScienceMission(game, initialId, afterClose) {
   dialog.className = "science-lab";
   dialog.innerHTML =
     '<header><h2></h2><button class="science-back" type="button">×</button></header><p class="science-guide"></p><canvas></canvas><output class="science-readout"></output><div class="science-actions"></div><p role="status"></p><footer></footer>';
+  dialog.querySelector('header').insertAdjacentHTML('afterbegin', labHeader());
   document.body.append(dialog);
   const canvas = dialog.querySelector("canvas"),
     ctx = canvas.getContext("2d");
@@ -92,6 +95,7 @@ export function startScienceMission(game, initialId, afterClose) {
     status.textContent = message;
     if (success) {
       const saved = game.progress.completeScience(id);
+      footer.append(certificateButton(game.progress, id));
       if (!saved)
         status.textContent +=
           " · " +

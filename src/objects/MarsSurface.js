@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { marsRover, disposeModel } from './SpaceModels.js';
 
 // A local, illustrative crater field. The orbital map remains the full globe.
 const craters = [
@@ -57,6 +58,26 @@ export class MarsSurface {
     }
     this.scene.add(this.rocks);
     this.x = 9; this.z = 20;
+    // Align the rover and both tread trails with the landing site's slope.
+    this.rover = marsRover();
+    const rx = 10.9, rz = 12;
+    this.rover.position.set(rx,elevation(rx,rz),rz);
+    const terrainNormal = (x,z) => new THREE.Vector3(
+      elevation(x-.5,z)-elevation(x+.5,z),1,elevation(x,z-.5)-elevation(x,z+.5)
+    ).normalize();
+    const up = new THREE.Vector3(0,1,0);
+    this.rover.quaternion.setFromUnitVectors(up,terrainNormal(rx,rz));
+    this.tracks = new THREE.InstancedMesh(new THREE.BoxGeometry(.32,.074,.11),
+      new THREE.MeshBasicMaterial({color:0x80462f}),64);
+    const tread = new THREE.Object3D();
+    for(let i=0;i<64;i++) {
+      const x = rx + (i%2 ? 1 : -1), z = rz-1-Math.floor(i/2)*.28;
+      tread.position.set(x,elevation(x,z)+.025,z);
+      tread.quaternion.setFromUnitVectors(up,terrainNormal(x,z));
+      tread.updateMatrix();
+      this.tracks.setMatrixAt(i,tread.matrix);
+    }
+    this.scene.add(this.rover,this.tracks);
     this.bar = document.createElement('div');
     this.bar.className = 'surface-controls';
     const label = document.createElement('span');
@@ -67,6 +88,7 @@ export class MarsSurface {
     step.textContent = lang === 'mai' ? '↑ आगाँ बढ़ू' : lang === 'hi' ? '↑ आगे बढ़ें' : '↑ Move forward';
     step.onclick = () => { this.distance = 5; };
     back.onclick = leave;
+    label.prepend('PJMC MARS ROVER · ');
     this.bar.append(label, step, back);
     document.body.append(this.bar);
     back.focus();
@@ -108,6 +130,8 @@ export class MarsSurface {
 
   dispose() {
     this.abort.abort(); this.bar.remove();
+    disposeModel(this.rover);
+    this.tracks.dispose(); disposeModel(this.tracks);
     this.rocks.dispose(); this.rocks.geometry.dispose(); this.rocks.material.dispose();
     this.land.geometry.dispose(); this.land.material.dispose();
   }

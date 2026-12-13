@@ -2,6 +2,7 @@
  * Info panel: facts and figures for the currently selected body.
  */
 
+import { labHeader } from '../config/brand.js';
 import { compareButton } from './planetComparison.js';
 import { bodyFact, word } from '../science/language.js';
 const HI = { Sun:'सूर्य', Mercury:'बुध', Venus:'शुक्र', Earth:'पृथ्वी', 'The Moon':'चंद्रमा', Mars:'मंगल', Phobos:'फोबोस', Deimos:'डिमोस', Jupiter:'बृहस्पति', Io:'आयो', Europa:'यूरोपा', Ganymede:'गेनीमेड', Callisto:'कैलिस्टो', Saturn:'शनि', Titan:'टाइटन', Triton:'ट्राइटन', Uranus:'अरुण', Neptune:'वरुण', Pluto:'प्लूटो', Charon:'कैरोन', 'DIAMETER':'व्यास', 'DIST. FROM SUN':'सूर्य से दूरी', 'ORBITAL PERIOD':'परिक्रमण अवधि', 'DAY LENGTH':'दिन की अवधि', 'AXIAL TILT':'अक्षीय झुकाव', 'MOONS':'उपग्रह', 'G2V Star':'G2V तारा', 'Terrestrial Planet':'स्थलीय ग्रह', 'Gas Giant':'गैसीय दानव', 'Ice Giant':'बर्फीला दानव', 'Moon':'उपग्रह' };
@@ -13,9 +14,10 @@ function el(tag, className, text) {
 }
 
 export class InfoPanel {
-  constructor(onClose, onToggleVenusRadar = null, onLandMars = null) {
+  constructor(onClose, onToggleVenusRadar = null, onLandMars = null, exhibits = null) {
     this.panel = el('div', 'info-panel hidden');
     this.onLandMars = onLandMars;
+    this.exhibits = exhibits;
     this.onToggleVenusRadar = onToggleVenusRadar;
     this.venusRadarActive = false;
 
@@ -23,6 +25,7 @@ export class InfoPanel {
     this.nameEl = el('div', 'info-name');
     this.typeEl = el('div', 'info-type');
     const titleWrap = el('div', 'info-title-wrap');
+    titleWrap.innerHTML = labHeader();
     titleWrap.append(this.nameEl, this.typeEl);
     const closeBtn = el('button', 'info-close', '✕');
     closeBtn.type = 'button';
@@ -93,6 +96,7 @@ export class InfoPanel {
       this.actionArea.append(radarBtn);
     }
 
+    this.exhibits?.addButtons(this.actionArea, data.id);
     this.factEl.textContent = bodyFact(this.lang,data.id,data.fact || '');
     this.panel.classList.remove('hidden');
   }

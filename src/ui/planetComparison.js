@@ -1,3 +1,4 @@
+import { labHeader } from '../config/brand.js';
 import { bodyName, word } from "../science/language.js";
 
 import { CELESTIAL_BODIES } from "../data/celestialBodies.js";
@@ -26,6 +27,7 @@ export function compareButton(id, lang) {
     dialog.innerHTML =
       '<header><h2></h2><button type="button">×</button></header><div class="compare-pair"></div><table><thead></thead><tbody></tbody></table><a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/" target="_blank" rel="noopener">NASA · Planetary Fact Sheet</a>';
     dialog.querySelector("h2").textContent = button.textContent;
+    dialog.querySelector('header').insertAdjacentHTML('afterbegin', labHeader());
     const close = dialog.querySelector("button");
     close.ariaLabel = t("Close", "बंद करें", "बन्द करू");
     close.onclick = () => dialog.close();

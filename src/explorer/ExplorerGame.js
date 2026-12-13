@@ -1,3 +1,6 @@
+import { lunarBase, marsRover, disposeModel } from '../objects/SpaceModels.js';
+import { signPhoto } from './SpacePassport.js';
+import { language, word, flightNames } from '../science/language.js';
 import { RepairDrone } from './RepairDrone.js';
 import { advanceHeat, solarExposure } from './SolarHeat.js';
 import * as THREE from 'three';
@@ -334,11 +337,8 @@ export class ExplorerGame {
 
     this.hud.root.append(this.controls.settingsModal);
 
-    this.launchSeq = new LaunchSequence(
-      this.scene,
-      this.camera,
-      this.rocket
-    );
+    this.launchSeq = new LaunchSequence(this.scene, this.camera, this.rocket);
+    this.launchSeq.sound = this.audio;
 
     // ==============================================
     // FLIGHT PHYSICS
@@ -880,6 +880,8 @@ export class ExplorerGame {
 
     this.hud.closeMissionModal();
 
+    disposeModel(this.moonFlag);
+    this.moonFlag = null;
     this.createRover();
 
     // Start above the solar system.
@@ -910,15 +912,24 @@ export class ExplorerGame {
       );
     }
 
-    this.rocket.teleport(
-      start,
-      target
-    );
-
-    this.startSpaceFlight(
-      start,
-      this.rocket.quaternion.clone()
-    );
+    const fly = () => {
+      // The cinematic must never change the course, elapsed time or checkpoint.
+      this.rocket.teleport(start, target);
+      this.startSpaceFlight(start, this.rocket.quaternion.clone());
+    };
+    if (missionId === 'mission_01' && !this.seenLaunch &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.seenLaunch = true;
+      this.state = GAME_STATE.LAUNCHING;
+      this.controls.hide();
+      this.hud.hide();
+      this.camera.near = .04;
+      this.camera.updateProjectionMatrix();
+      this.launchSeq.start(this.missions.getPlanetWorldPos('earth', new THREE.Vector3()), fly, fly);
+      this.camera.up.copy(this.launchSeq.surfaceNormal);
+      return;
+    }
+    fly();
   }
 
   // ================================================
@@ -1318,6 +1329,7 @@ export class ExplorerGame {
   // ================================================
 
   togglePause() {
+    if (this.state === GAME_STATE.LAUNCHING) { this.launchSeq.skip(); return; }
 
     if (this.androidBackDialog) {
 
@@ -1339,7 +1351,8 @@ export class ExplorerGame {
       this.hud.diaryModal.style.display === 'flex'
     ) {
 
-      this.hud.diaryModal.style.display = 'none';
+      if (this.hud.closeDiary) this.hud.closeDiary();
+      else this.hud.diaryModal.style.display = 'none';
 
       return;
     }
@@ -1414,7 +1427,8 @@ export class ExplorerGame {
       this.hud.diaryModal.style.display === 'flex'
     ) {
 
-      this.hud.diaryModal.style.display = 'none';
+      if (this.hud.closeDiary) this.hud.closeDiary();
+      else this.hud.diaryModal.style.display = 'none';
 
       return true;
     }
@@ -1496,7 +1510,7 @@ export class ExplorerGame {
       // Protect cinematic launch state.
 
       case GAME_STATE.LAUNCHING:
-
+        this.launchSeq.skip();
         return true;
 
       default:
@@ -2253,10 +2267,8 @@ export class ExplorerGame {
       this.scene.remove(this.rover);
     }
 
-    if (this.moonFlag) {
-
-      this.scene.remove(this.moonFlag);
-    }
+    disposeModel(this.moonFlag);
+    this.moonFlag = null;
 
     this.rocket.update(
       0.016,
@@ -2325,73 +2337,8 @@ export class ExplorerGame {
     ) return;
 
     if (!this.rover) {
-
-      this.rover = new THREE.Group();
-
-      const chassis = new THREE.Mesh(
-
-        new THREE.BoxGeometry(
-          0.4,
-          0.18,
-          0.5
-        ),
-
-        new THREE.MeshStandardMaterial({
-          color: 0xf4b942
-        })
-      );
-
-      chassis.position.y = 0.18;
-
-      this.rover.add(chassis);
-
-      const wheelGeometry =
-        new THREE.SphereGeometry(
-          0.09,
-          8,
-          6
-        );
-
-      const wheelMaterial =
-        new THREE.MeshStandardMaterial({
-          color: 0x222222
-        });
-
-      for (const x of [-0.23, 0.23]) {
-
-        for (const z of [-0.18, 0, 0.18]) {
-
-          const wheel = new THREE.Mesh(
-            wheelGeometry,
-            wheelMaterial
-          );
-
-          wheel.position.set(
-            x,
-            0.09,
-            z
-          );
-
-          this.rover.add(wheel);
-        }
-      }
-
-      const beacon = new THREE.Mesh(
-
-        new THREE.ConeGeometry(
-          0.08,
-          0.4,
-          8
-        ),
-
-        new THREE.MeshBasicMaterial({
-          color: 0x48d9ff
-        })
-      );
-
-      beacon.position.y = 0.5;
-
-      this.rover.add(beacon);
+      this.rover = marsRover();
+      this.rover.scale.setScalar(.245);
     }
 
     const mars =
@@ -2467,6 +2414,8 @@ export class ExplorerGame {
         canvas.height
       );
 
+      signPhoto(canvas, this.progress);
+      const names = flightNames[this.activeMission?.id];
       const saved =
         this.progress.addPhoto(
 
@@ -2475,136 +2424,48 @@ export class ExplorerGame {
             0.72
           ),
 
-          this.activeMission?.title || 'Space'
+          names ? word(language(), ...names) : this.activeMission?.title || 'Space'
         );
 
       this.hud.showTip(
 
         saved
 
-          ? 'फोटो Space Diary में सेव हो गई।'
+          ? word(language(),'Photo saved to Space Passport','फ़ोटो अंतरिक्ष पासपोर्ट में सहेजी गई।','फोटो अन्तरिक्ष पासपोर्टमे सुरक्षित भेल।')
 
-          : 'फोटो सेव नहीं हुई। ब्राउज़र storage भर सकता है।'
+          : word(language(),'Could not save photo. Check storage.','फ़ोटो सेव नहीं हुई। स्टोरेज जाँचें।','फोटो सेव नहि भेल। स्टोरेज जाँचू।')
       );
 
     } catch {
 
       this.hud.showTip(
-        'इस ब्राउज़र में फोटो सेव नहीं हो सकी।'
+        word(language(),'Could not capture photo.','फ़ोटो नहीं ली जा सकी।','फोटो नहि लेल गेल।')
       );
     }
   }
 
   // ================================================
-  // PJMC MOON FLAG
+  // PJMC LUNAR BASE — the landing site faces the final approach.
   // ================================================
-
   placeMoonFlag() {
-
-    if (this.moonFlag) {
-
-      this.scene.remove(this.moonFlag);
-    }
-
-    const moon =
-      this.planetRegistry.get('moon');
-
-    const center =
-      moon.surfaceMesh.getWorldPosition(
-        new THREE.Vector3()
-      );
-
-    const normal =
-      this.rocket.position.clone()
-        .sub(center)
-        .normalize();
-
-    const surface =
-      center.clone()
-        .addScaledVector(
-          normal,
-          moon.body.radiusWorld
-        );
-
-    const canvas =
-      document.createElement('canvas');
-
-    canvas.width = 256;
-
-    canvas.height = 96;
-
-    const ctx =
-      canvas.getContext('2d');
-
-    ctx.fillStyle = '#063955';
-
-    ctx.fillRect(
-      0,
-      0,
-      256,
-      96
-    );
-
-    ctx.fillStyle = '#ffffff';
-
-    ctx.font = 'bold 34px sans-serif';
-
-    ctx.fillText(
-      'PJMC',
-      16,
-      42
-    );
-
-    ctx.font = '20px sans-serif';
-
-    ctx.fillText(
-
-      this.progress.data.name.slice(0, 18),
-
-      16,
-
-      77
-    );
-
-    if (this.flagMaterial) {
-
-      this.flagMaterial.map.dispose();
-
-      this.flagMaterial.dispose();
-    }
-
-    this.flagMaterial =
-      new THREE.SpriteMaterial({
-
-        map: new THREE.CanvasTexture(canvas)
-      });
-
-    this.moonFlag =
-      new THREE.Sprite(this.flagMaterial);
-
-    this.moonFlag.position.copy(surface)
-      .addScaledVector(normal, 0.25);
-
-    this.moonFlag.scale.set(
-      0.8,
-      0.3,
-      1
-    );
-
-    this.scene.add(this.moonFlag);
-
-    this.rocket.position.copy(surface)
-      .addScaledVector(normal, 0.4);
-
-    this.camCurrentPos.copy(
-      this.rocket.position
-    ).addScaledVector(normal, 2);
-
-    this.camera.position.copy(
-      this.camCurrentPos
-    );
-
-    this.camera.lookAt(surface);
+    disposeModel(this.moonFlag);
+    const moon = this.planetRegistry.get('moon');
+    const center = moon.surfaceMesh.getWorldPosition(new THREE.Vector3());
+    const normal = this.rocket.position.clone().sub(center).normalize();
+    const surface = center.addScaledVector(normal, moon.body.radiusWorld);
+    const base = lunarBase(this.progress.data.name);
+    this.moonFlag = base;
+    base.position.copy(surface);
+    base.scale.setScalar(.15);
+    base.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),normal);
+    this.scene.add(base);
+    const front = new THREE.Vector3(0,0,1).applyQuaternion(base.quaternion);
+    this.rocket.position.copy(surface).addScaledVector(normal,.85).addScaledVector(front,-.65);
+    this.camCurrentPos.copy(surface).addScaledVector(normal,.5).addScaledVector(front,1.3);
+    this.camera.position.copy(this.camCurrentPos);
+    this.camera.up.copy(normal);
+    this.camera.lookAt(surface.clone().addScaledVector(normal,.15));
+    this.progress.visit('moon');
   }
 
   // ================================================
@@ -3603,6 +3464,7 @@ export class ExplorerGame {
           new THREE.Vector3()
         ).x;
 
+      if (dist < baseR + 1.1 && id !== 'sun') this.progress.visit?.(id);
       const minAltitude =
         baseR + 0.35;
 
@@ -4315,6 +4177,8 @@ export class ExplorerGame {
 
     this.hud.destroy();
 
+    disposeModel(this.moonFlag);
+    disposeModel(this.rover);
     this.launchSeq.dispose();
 
     this.rocket.dispose();

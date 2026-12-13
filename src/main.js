@@ -43,6 +43,8 @@ import { MarsSurface } from './objects/MarsSurface.js';
 import './styles.css';
 import './appearance.css';
 import './explorer/MissionTheme.css';
+import './branding.css';
+import { SpaceExhibits } from './ui/SpaceExhibits.js';
 
 // ==================================================
 // SCALE SYSTEM
@@ -683,6 +685,7 @@ async function init() {
     }
   }
 
+  const exhibits = new SpaceExhibits(scene,entryById.get('earth').body);
   const pickMeshes = entries.map(
 
     (e) => e.body.surfaceMesh
@@ -833,6 +836,7 @@ async function init() {
     infoPanel.hide();
 
     camera.clearViewOffset();
+    exhibits.hide();
     surface = new MarsSurface(
 
       renderer.domElement,
@@ -927,6 +931,7 @@ async function init() {
       activeCamTween.done = true;
     }
 
+    explorerGame?.progress.visit(entry.id);
     infoPanel.show(entry.data,entry.parentName);
     const frameFraction = frameGlobe();
     const startCam =
@@ -1271,7 +1276,7 @@ async function init() {
       }
     },
 
-    enterMarsSurface
+    enterMarsSurface, exhibits
   );
 
   // ================================================
@@ -1718,6 +1723,7 @@ async function init() {
           false
         );
 
+      if (exhibits.pick(raycaster,hits[0]?.distance)) return;
       // Labels sit above tiny planets. Keep touch gestures on the canvas,
       // then resolve a stationary label tap using its displayed rectangle.
       const labelEntry = entries.find(entry => {
@@ -1847,6 +1853,8 @@ async function init() {
   // ================================================
 
   function handleSpaceBack() {
+    const card = document.querySelector('.brand-dialog[open]');
+    if (card) { card.close(); return true; }
     const comparison = document.querySelector('.planet-comparison[open]');
     if (comparison) { comparison.close(); return true; }
 
@@ -2196,6 +2204,12 @@ async function init() {
     }
 
     // ==============================================
+    // Only show the fictional orbits in the illustrative Earth view.
+    exhibits.update(camera,playing ? dt : 0,
+      !explorerModeActive && followed?.id === 'earth' && scaleState.mix === 0,
+      labelsEnabled && !focusTweenActive);
+    exhibits.renderPreview(renderer);
+
     // FINAL FRAME RENDER
     // ==============================================
 

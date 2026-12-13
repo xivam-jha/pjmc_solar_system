@@ -61,7 +61,11 @@ export class AboutModal {
           </div>
 
           <div class="pjmc-about-footer-card">
-            <div class="pjmc-about-inst-name">${BRAND.institute}</div>
+            <div class="founder-credit">
+            ${getMonogramSvg(36)}
+            <div><small>Designed &amp; Developed by</small><strong>Shivam Kashyap</strong><span>Founder, PJMC</span></div>
+          </div>
+          <div class="pjmc-about-inst-name">${BRAND.institute}</div>
             <div class="pjmc-about-prod-name">${BRAND.product} • SPACECRAFT ${BRAND.spacecraft}</div>
           </div>
         </div>
@@ -84,6 +88,9 @@ export class AboutModal {
   setLanguage(lang) {
     this.lang = lang;
     const isHi = lang === 'hi';
+    const credit = this.root.querySelector('.founder-credit');
+    credit.querySelector('small').textContent = isHi ? 'डिज़ाइन और विकास' : lang === 'mai' ? 'डिजाइन आ विकास' : 'Designed & Developed by';
+    credit.querySelector('span').textContent = lang === 'en' ? 'Founder, PJMC' : 'संस्थापक, PJMC';
 
     const taglineEl = this.root.querySelector('#pjmc-about-tagline');
     const descEl = this.root.querySelector('#pjmc-about-desc');

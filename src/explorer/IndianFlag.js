@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-function flagTexture() {
+export function flagTexture() {
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
   canvas.width = 360;

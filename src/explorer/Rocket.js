@@ -101,11 +101,7 @@ const FLAME_FRAGMENT = /* glsl */ `
 
 // One small shared transparent decal instead of multiple billboard textures.
 function createCleanBrandTexture() {
-  if (typeof document === 'undefined') return null;
-  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=256;
-  const ctx=canvas.getContext('2d');if(!ctx)return null;
-  ctx.clearRect(0,0,1024,256);ctx.fillStyle='#142844';ctx.font='900 205px Arial, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeStyle='#f4f7fb';ctx.lineJoin='round';ctx.lineWidth=15;ctx.strokeText('PJMC',512,135);ctx.fillText('PJMC',512,135);
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=4;return texture;
+  return insignia('PJMC-01', null);
 }
 function createCleanBrandGeometry(profile,side) {
   const positions=[],uvs=[],indices=[];const cols=24,rows=6;
@@ -120,6 +116,7 @@ function createCleanBrandGeometry(profile,side) {
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();return geometry;
 }
 
+import { insignia } from '../objects/SpaceModels.js';
 import { attachFlag } from './IndianFlag.js';
 
 export class Rocket {
@@ -277,10 +274,12 @@ export class Rocket {
       add('Cyan exhaust core '+side,new THREE.CircleGeometry(.19,24),cyan,x,-.22,-3.17).rotation.y=Math.PI;
       for(let i=0;i<3;i++) add('Engine vent '+side+' '+i,new THREE.BoxGeometry(.40,.025,.055),trim,x,.27,-2.1-i*.18);
     }
-    // Large clean PJMC lettering conforms to both hull sides.
+    // The same crest and registration follow the hull, wing and rear surfaces.
     const texture = createCleanBrandTexture();
     if(texture) {
       const decalMat=new THREE.MeshStandardMaterial({map:texture,transparent:true,alphaTest:.05,roughness:.48,metalness:.1,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2});
+      decalMat.emissiveMap = texture;
+      decalMat.emissive.setHex(0x999999);
       const top = add('PJMC dorsal marking',new THREE.PlaneGeometry(1.28,.32,20,4),decalMat,0,0,-.49);
       const vertices = top.geometry.attributes.position;
       for (let i=0;i<vertices.count;i++) {

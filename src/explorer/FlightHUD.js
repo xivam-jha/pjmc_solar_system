@@ -11,12 +11,14 @@
  * - Mobile portrait orientation advisor
  */
 
+import { flagTexture } from './IndianFlag.js';
 import { Vector3 } from 'three';
 import { LESSONS } from './StudentProgress.js';
 import { FLIGHT_SKINS } from './FlightRewards.js';
 import { MISSIONS } from './Missions.js';
 import { BRAND, getMonogramSvg } from '../config/brand.js';
 
+import { certificateButton, renderPassport } from './SpacePassport.js';
 import { missions as scienceMissions } from '../science/catalog.js';
 import { language, word, flightNames } from '../science/language.js';
 import { icon } from './MissionIcons.js';
@@ -187,10 +189,10 @@ export class FlightHUD {
         this.droneMarker.style.setProperty('--drone-x', (p.x + 1) * 50 + '%');
         this.droneMarker.style.top = `max(66px, ${(1 - p.y) * 50}%)`;
         const prompt = drone.beam.visible
-          ? `💙 मरम्मत जारी है… ${Math.ceil(health)}%`
-          : '🔧 हेल्थ बढ़ाने के लिए BRAKE दबाएँ';
+          ? word(language(),'Repairing','मरम्मत जारी है','मरम्मति भऽ रहल अछि') + ' ' + Math.ceil(health) + '%'
+          : word(language(),'Brake to repair','मरम्मत के लिए ब्रेक दबाएँ','मरम्मति लेल ब्रेक दबाउ');
         if (this.dronePrompt.textContent !== prompt) this.dronePrompt.textContent = prompt;
-        const remaining = '🔋 ' + reserve;
+        const remaining = 'PJMC-RD01 · 🔋 ' + reserve;
         if (this.droneBattery.textContent !== remaining) this.droneBattery.textContent = remaining;
       }
     }
@@ -302,10 +304,17 @@ export class FlightHUD {
         <div class="pjmc-horizon-bar right"></div>
       </div>
       <div class="pjmc-cockpit-footer">
-        <span>${BRAND.name} • FLIGHT COMPUTER • HUD ACTIVE</span>
+        ${getMonogramSvg(26)}
+        <span>${BRAND.spacecraft}<b class="cockpit-pilot"></b></span>
+        <img class="cockpit-flag" alt="India" width="27" height="18">
       </div>
     `;
 
+    const flag = flagTexture();
+    if (flag) {
+      this.cockpitEl.querySelector('.cockpit-flag').src = flag.image.toDataURL();
+      flag.dispose();
+    }
     this.root.appendChild(this.cockpitEl);
   }
 
@@ -333,6 +342,7 @@ export class FlightHUD {
       getMonogramSvg(42, 'pjmc-mission-head-logo'), Boolean(this.progress.student));
 
     this.root.appendChild(this.missionModalEl);
+    this.missionModalEl.querySelector('.passport-link').onclick = () => this.openDiary();
 
     this.missionModalEl.querySelector('.practice-button').onclick = () => this.callbacks.onPractice?.();
     // Wire clicks
@@ -532,7 +542,7 @@ export class FlightHUD {
 
           <button type="button" class="pjmc-btn-secondary" id="student-camera">Switch camera</button>
           <button type="button" class="pjmc-btn-secondary" id="student-photo">Take photo</button>
-          <button type="button" class="pjmc-btn-secondary" id="student-diary">Space Diary & Jet colors</button>
+          <button type="button" class="pjmc-btn-secondary" id="student-diary">Space Passport</button>
           <button type="button" class="pjmc-btn-danger" id="pjmc-pause-exit">
             EXIT TO SOLAR SYSTEM
           </button>
@@ -671,46 +681,60 @@ export class FlightHUD {
     this.diaryModal = document.createElement('div');
     this.diaryModal.className = 'pjmc-modal student-diary';
     this.diaryModal.style.display = 'none';
-    this.diaryModal.innerHTML = `<div class="pjmc-modal-window"><h2>Space Diary</h2><p>Medals, best time, jet रंग और अंतिम 8 तस्वीरें इस device पर सेव होते हैं।</p><p class="medal-guide">Gold: बिना damage या गलत जवाब। Silver: अधिकतम 40 damage और 2 गलत कोशिशें। Checkpoint retry पर Bronze; best time में retry नहीं गिना जाता।</p><div class="student-badges"></div><div class="student-paints"></div><div class="student-photos"></div><button type="button" class="pjmc-btn-secondary">Close</button></div>`;
-    this.diaryModal.querySelector('button').addEventListener('click', () => { this.diaryModal.style.display = 'none'; });
+    this.diaryModal.innerHTML = `<div class="pjmc-modal-backdrop"></div>
+      <div class="pjmc-modal-window" role="dialog" aria-modal="true" aria-labelledby="passport-title">
+        <header><h2 id="passport-title"></h2><button type="button" class="passport-close">×</button></header>
+        <div class="passport-body"><div class="passport-page"></div><div class="student-paints"></div></div>
+      </div>`;
+    this.diaryModal.querySelector('button').onclick = () => this.closeDiary();
+    this.diaryModal.onkeydown = event => {
+      event.stopPropagation();
+      if (event.key === 'Escape') { event.preventDefault(); this.closeDiary(); }
+      if (event.key !== 'Tab') return;
+      const items = this.diaryModal.querySelectorAll('button:enabled, input, a, summary');
+      if (event.shiftKey && event.target === items[0]) { event.preventDefault(); items[items.length - 1].focus(); }
+      else if (!event.shiftKey && event.target === items[items.length - 1]) { event.preventDefault(); items[0].focus(); }
+    };
     this.root.append(this.diaryModal);
   }
 
+  closeDiary() {
+    this.diaryModal.style.display = 'none';
+    this.passportOpener?.focus({preventScroll:true});
+  }
+
   openDiary() {
-    this.diaryModal.querySelector('.student-badges').textContent = `${this.progress.data.name} • ${this.progress.stars} ★ • ${Object.keys(this.progress.data.badges).map(id => MISSIONS.find(m => m.id === id)?.reward).join(' · ') || 'पहले मिशन से अपना पहला बैज पाएँ'}`;
-    const completed=Object.keys(this.progress.data.science || {}).filter(id=>scienceMissions[id]);
-    if(completed.length)this.diaryModal.querySelector('.student-badges').append(' · '+completed.map(id=>word(language(),...scienceMissions[id])).join(' · '));
+    if (this.diaryModal.style.display !== 'flex') {
+      this.passportOpener = document.activeElement;
+      this.diaryModal.querySelector('.passport-body').scrollTop = 0;
+    }
+    renderPassport(this.diaryModal, this.progress);
+    const t = (...words) => word(language(), ...words);
     const paints = this.diaryModal.querySelector('.student-paints'); paints.replaceChildren();
-    [['Silver', '#e8ecf1', 0], ['Gold', '#f4b942', 3], ['Violet', '#ad8cff', 6]].forEach(([name, color, stars]) => {
+    [[t('Silver','चाँदी','चानी'), '#e8ecf1', 0], [t('Gold','सुनहरा','सुनहला'), '#f4b942', 3], [t('Violet','बैंगनी','बैंगनी'), '#ad8cff', 6]].forEach(([name, color, stars]) => {
       const button = document.createElement('button'); button.className = 'pjmc-btn-secondary'; button.textContent = `${name} • ${stars} ★`;
       button.disabled = this.progress.stars < stars;
       button.addEventListener('click', () => {
         this.progress.data.color = color; this.progress.data.skin = null;
         const saved = this.progress.save();
         this.callbacks.onColor?.(color);
-        this.showTip(saved ? `${name} रंग चुना गया।` : 'रंग इस सत्र तक रहेगा।');
+        this.showTip(saved ? name : t('This session only','इस सत्र तक','एहि सत्र धरि'));
       }); paints.append(button);
     });
     for (const skin of FLIGHT_SKINS) {
       const button = document.createElement('button'); button.type = 'button';
       button.className = 'pjmc-btn-secondary jet-skin'; button.style.setProperty('--skin', skin.base);
       button.disabled = !this.progress.data.badges[skin.mission];
-      button.textContent = `${skin.name} · ${button.disabled ? 'Complete ' + MISSIONS.find(m => m.id === skin.mission).num : 'Unlocked'}`;
+      button.textContent = `${skin.name} · ${button.disabled ? t('Mission ','मिशन ','अभियान ') + MISSIONS.find(m => m.id === skin.mission).num : t('Unlocked','उपलब्ध','उपलब्ध')}`;
       button.setAttribute('aria-pressed', String(this.progress.data.skin === skin.id));
       button.onclick = () => {
         if (!this.progress.selectSkin(skin.id)) return;
-        this.callbacks.onSkin?.(skin); this.openDiary(); this.showTip(`${skin.name} चुना गया।`);
+        this.callbacks.onSkin?.(skin); this.openDiary(); this.showTip(skin.name);
       };
       paints.append(button);
     }
-    const photos = this.diaryModal.querySelector('.student-photos'); photos.replaceChildren();
-    if (!this.progress.data.photos.length) photos.textContent = 'Pause → Take photo से पहली तस्वीर जोड़ें।';
-    for (const photo of this.progress.data.photos) {
-      const figure = document.createElement('figure'); const img = document.createElement('img');
-      img.src = photo.image; img.alt = photo.title; const caption = document.createElement('figcaption'); caption.textContent = photo.title;
-      figure.append(img, caption); photos.append(figure);
-    }
     this.diaryModal.style.display = 'flex';
+    this.diaryModal.querySelector('.passport-close').focus({preventScroll:true});
   }
 
   buildPortraitBanner() {
@@ -774,7 +798,7 @@ export class FlightHUD {
       ['#pjmc-pause-restart','Restart mission','मिशन फिर शुरू करें','अभियान फेर शुरू करू'],
       ['#pjmc-pause-settings','Flight controls','उड़ान के कंट्रोल','उड़ानक नियन्त्रण'],
       ['#student-camera','Switch camera','कैमरा बदलें','कैमरा बदलू'],
-      ['#student-diary','Space Diary','अंतरिक्ष डायरी','अन्तरिक्ष डायरी'],
+      ['#student-diary','Space Passport','अंतरिक्ष पासपोर्ट','अन्तरिक्ष पासपोर्ट'],
       ['#student-photo','Take photo','फ़ोटो लें','फोटो लिअ'],
       ['#pjmc-pause-exit','Return to solar system','सौरमंडल पर लौटें','सौरमंडल दिस लौटू']
     ];
@@ -861,6 +885,8 @@ export class FlightHUD {
     const container = this.victoryModalEl.querySelector('#student-lesson');
     container.replaceChildren();
     if (lesson) {
+      const certificate = certificateButton(this.progress, mission.id);
+      certificate.hidden = nextButton.disabled;
       const fact = document.createElement('p'); fact.textContent = lesson.fact;
       const question = document.createElement('p'); question.textContent = lesson.question;
       const feedback = document.createElement('p'); feedback.setAttribute('role', 'status');
@@ -882,11 +908,12 @@ export class FlightHUD {
           }
           badge.textContent = `★ ★ ★  ${mission.reward}`;
           nextButton.disabled = false;
+          certificate.hidden = false;
         });
         container.append(button);
       });
       const source = document.createElement('a'); source.href = lesson.source; source.textContent = 'NASA पर पढ़ें'; source.target = '_blank'; source.rel = 'noopener';
-      container.append(feedback, source);
+      container.append(feedback, source, certificate);
     }
     this.victoryModalEl.style.display = 'flex';
   }
@@ -897,6 +924,7 @@ export class FlightHUD {
 
   setCockpitMode(isCockpit) {
     this.isCockpit = isCockpit;
+    if (isCockpit) this.cockpitEl.querySelector('.cockpit-pilot').textContent = this.progress.data.name;
     this.cockpitEl.style.display = isCockpit ? 'block' : 'none';
   }
 
