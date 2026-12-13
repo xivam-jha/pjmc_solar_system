@@ -64,6 +64,7 @@ export class StudentProgress {
       const saved = JSON.parse(localStorage.getItem(this.storageKey));
       if (saved && typeof saved === 'object') {
         this.data.passport = restorePassport(saved.passport);
+        this.passportSaved = validSerial(saved.passport?.pilot);
         this.data.name = typeof saved.name === 'string' ? saved.name.slice(0, 24) : 'Pilot';
         this.data.badges = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.badges?.[id]).map(id => [id, true]));
         this.data.pending = Object.fromEntries(Object.keys(LESSONS).filter(id => saved.pending?.[id]).map(id => [id, true]));
@@ -137,7 +138,11 @@ export class StudentProgress {
     this.save();
   }
   save() {
-    try { localStorage.setItem(this.storageKey, JSON.stringify(this.data)); return true; }
+    try {
+      localStorage.setItem(this.storageKey, JSON.stringify(this.data));
+      this.passportSaved = true;
+      return true;
+    }
     catch { return false; }
   }
   award(id) {

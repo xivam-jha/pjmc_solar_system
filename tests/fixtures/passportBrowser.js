@@ -72,11 +72,18 @@ function run() {
     game.hud.setCockpitMode(false);
     game.placeMoonFlag();
     check(game.moonFlag.getObjectByName('Indian tricolour') && game.moonFlag.getObjectByName('PJMC pennant'),'flags');
+    const baseViewer = new SpaceExhibits(scene, earth, () => p.data.badges.mission_01 ? p.data.name : '');
+    game.hud.callbacks.onLunarBase = () => baseViewer.open(2);
     game.hud.showVictoryModal(game.activeMission,23,null);
     const cert=get('#student-lesson .certificate-btn');
     check(cert.hidden,'premature flight certificate');
     get('#student-lesson').querySelectorAll('button')[LESSONS.mission_01.correct].click();
     check(!cert.hidden && p.stars===3,'earned certificate');
+    get('#student-lesson .visit-base').click();
+    baseViewer.renderPreview(renderer);
+    check(baseViewer.preview.scene.getObjectByName(p.data.name),'signed lunar base');
+    check(get('.brand-dialog[open] p').textContent.includes(p.data.name),'landing crew');
+    get('.brand-dialog[open]').close();
     const sunlit = new THREE.DirectionalLight(0xffffff,1);
     scene.add(sunlit);
     const exhibits = new SpaceExhibits(scene,earth);

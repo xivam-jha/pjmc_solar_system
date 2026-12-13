@@ -135,3 +135,10 @@ html .student-diary .student-paints button[aria-pressed=true] { border-color:var
   .pjmc-launch-brand-tag img, .pjmc-launch-brand-tag .launch-brand-sub { display:none; }
   html .info-panel { bottom:70px; max-height:calc(100dvh - 140px); }
 }
+
+html .pjmc-modal button.visit-base {
+  display:block; border-radius:12px; font:650 14px/1.4 system-ui; min-height:42px;
+  letter-spacing:0; padding:9px 12px; white-space:normal; cursor:pointer;
+}
+#student-lesson .certificate-btn[hidden] + button.visit-base { display:none; }
+html .brand-dialog p { overflow-wrap:anywhere; }

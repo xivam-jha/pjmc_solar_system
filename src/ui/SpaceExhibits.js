@@ -23,7 +23,8 @@ const descriptions = [
 // Illustrative models are separate from celestial bodies, collision targets,
 // gravity and the real-scale mode. Nothing needs a second WebGL context.
 export class SpaceExhibits {
-  constructor(scene, earth) {
+  constructor(scene, earth, getPilot = () => '') {
+    this.getPilot = getPilot;
     this.scene = scene;
     this.earth = earth;
     this.center = new THREE.Vector3();
@@ -119,7 +120,8 @@ export class SpaceExhibits {
     const dialog = brandDialog(names[index]);
     const t = (...words) => word(language(), ...words);
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(32,2,.01,100);
-    const model = index === 3 ? marsRover() : index === 2 ? lunarBase('01') : orbitalModel(index===1);
+    const pilot = index === 2 ? this.getPilot() : '';
+    const model = index === 3 ? marsRover() : index === 2 ? lunarBase(pilot || '01') : orbitalModel(index===1);
     const light = new THREE.DirectionalLight(0xfff6e4,2.1);
     light.position.set(3,4,5);
     scene.add(model,light,new THREE.HemisphereLight(0xecf6ff,0x698dbd,1.45));
@@ -135,9 +137,12 @@ export class SpaceExhibits {
     canvas.ariaLabel = t('Drag or use arrow keys to rotate','घुमाने के लिए खींचें या तीर कुंजी दबाएँ','घुमाबय लेल खींचू वा तीर कुंजी दबाउ');
     const caption = document.createElement('small'), details = document.createElement('p');
     caption.textContent = t('Fictional learning model · Drag to rotate','काल्पनिक शैक्षणिक मॉडल · खींचकर घुमाएँ','काल्पनिक शैक्षणिक मॉडल · खींचि कऽ घुमाउ');
-    details.textContent = t(...descriptions[index]);
+    details.textContent = pilot
+      ? t('Landing crew','चंद्र दल','चन्द्र दल') + ' · ' + pilot + '  /  PJMC-01'
+      : t(...descriptions[index]);
     dialog.append(canvas,caption,details);
     const preview = this.preview = {canvas,scene,camera,dirty:true};
+    if (pilot) pivot.rotation.set(.08,0,0);
     const rotate = (dx,dy) => {
       pivot.rotation.y += dx*.012;
       pivot.rotation.x = THREE.MathUtils.clamp(pivot.rotation.x+dy*.012,-1.3,1.3);

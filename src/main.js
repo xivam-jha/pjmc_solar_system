@@ -685,7 +685,11 @@ async function init() {
     }
   }
 
-  const exhibits = new SpaceExhibits(scene,entryById.get('earth').body);
+  let explorerGame = null;
+  const exhibits = new SpaceExhibits(scene, entryById.get('earth').body, () => {
+    const data = explorerGame?.progress.data;
+    return data?.badges.mission_01 ? data.name : '';
+  });
   const pickMeshes = entries.map(
 
     (e) => e.body.surfaceMesh
@@ -1519,10 +1523,7 @@ async function init() {
   infoPanel.setLanguage(hud.getLanguage());
   labels.setLanguage(hud.getLanguage());
   aboutModal.setLanguage(hud.getLanguage());
-  let explorerGame = null;
-
   try {
-
     explorerGame =
       new ExplorerGame(
 
@@ -1539,6 +1540,7 @@ async function init() {
         controls
       );
 
+    explorerGame.hud.callbacks.onLunarBase = () => exhibits.open(2);
     const origExitExplore =
 
       explorerGame.exitToSolarSystem

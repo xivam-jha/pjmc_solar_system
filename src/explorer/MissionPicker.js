@@ -88,7 +88,7 @@ export function pickerMarkup(missions, lang, logo, verified) {
             <button type="button" class="passport-link" aria-label="${t('Space Passport','अंतरिक्ष पासपोर्ट','अन्तरिक्ष पासपोर्ट')}" title="${t('Space Passport','अंतरिक्ष पासपोर्ट','अन्तरिक्ष पासपोर्ट')}">${icon('pilot',34)}</button>
             <input id="student-pilot-name" maxlength="24" autocomplete="off" spellcheck="false"
               aria-label="${t('Pilot','पायलट','पायलट')}" placeholder="${t('Your name','आपका नाम','अहाँक नाम')}"/>
-            ${verified ? '' : icon('edit',15)}
+            ${verified ? '' : `<label for="student-pilot-name">${icon('edit',15)}</label>`}
           </div>
           <div id="student-progress-summary"></div>
           <button type="button" class="practice-button">${icon('play',14)}${t('Practice · 30s','अभ्यास · 30 सेकंड','अभ्यास · 30 सेकंड')}</button>

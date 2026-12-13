@@ -143,7 +143,9 @@ const bodies = {
   triton: ['Triton','ट्राइटन','ट्राइटन'], charon: ['Charon','कैरन','कैरन'],
 };
 
-export function renderPassport(root, progress) {
+export function renderPassport(root, progress, onLunarBase) {
+  // Persist a new pilot ID even if the first visit is only to view the passport.
+  if (!progress.passportSaved) progress.save();
   const {passport, name, badges, flights, science, photos} = progress.data;
   const page = root.querySelector('.passport-page');
   const heading = t('Space Passport','अंतरिक्ष पासपोर्ट','अन्तरिक्ष पासपोर्ट');
@@ -164,6 +166,12 @@ export function renderPassport(root, progress) {
     if (record?.last) detail.push(medalName(record.last.medal));
     if (record?.best) detail.push(t('Best','सर्वश्रेष्ठ','सर्वश्रेष्ठ')+' '+record.best.seconds+' s');
     stamp.append(node('strong',title(id)), node('small',detail.join(' · ')),certificateButton(progress,id));
+    if (id === 'mission_01' && onLunarBase) {
+      const base = node('button',t('My lunar base · 3D','मेरा चंद्र बेस · 3D','हमर चन्द्र बेस · 3D'),'visit-base pjmc-btn-secondary');
+      base.type = 'button';
+      base.onclick = onLunarBase;
+      stamp.append(base);
+    }
     stamps.append(stamp);
   }
   if (!completed.length) stamps.append(node('p',t('Complete a mission to earn your first stamp.','पहली मुहर के लिए एक मिशन पूरा करें।','पहिल मुहर लेल एकटा अभियान पूरा करू।')));

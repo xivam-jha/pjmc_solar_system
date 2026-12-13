@@ -712,7 +712,7 @@ export class FlightHUD {
       this.passportOpener = document.activeElement;
       this.diaryModal.querySelector('.passport-body').scrollTop = 0;
     }
-    renderPassport(this.diaryModal, this.progress);
+    renderPassport(this.diaryModal, this.progress, this.callbacks.onLunarBase);
     const t = (...words) => word(language(), ...words);
     const paints = this.diaryModal.querySelector('.student-paints'); paints.replaceChildren();
     [[t('Silver','चाँदी','चानी'), '#e8ecf1', 0], [t('Gold','सुनहरा','सुनहला'), '#f4b942', 3], [t('Violet','बैंगनी','बैंगनी'), '#ad8cff', 6]].forEach(([name, color, stars]) => {
@@ -918,6 +918,14 @@ export class FlightHUD {
       });
       const source = document.createElement('a'); source.href = lesson.source; source.textContent = 'NASA पर पढ़ें'; source.target = '_blank'; source.rel = 'noopener';
       container.append(feedback, source, certificate);
+      if (mission.id === 'mission_01' && this.callbacks.onLunarBase) {
+        const base = document.createElement('button');
+        base.type = 'button';
+        base.className = 'visit-base pjmc-btn-secondary';
+        base.textContent = word(language(),'My lunar base · 3D','मेरा चंद्र बेस · 3D','हमर चन्द्र बेस · 3D');
+        base.onclick = this.callbacks.onLunarBase;
+        container.append(base);
+      }
     }
     this.victoryModalEl.style.display = 'flex';
   }
