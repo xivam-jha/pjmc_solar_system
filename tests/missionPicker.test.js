@@ -93,3 +93,7 @@ test('Solar plasma stays close to the limb without washing out the disk in WebGL
 test('Space Passport, certificates, launch controls and 3D preview on mobile and desktop', {timeout:60000}, t =>
   checkBrowser(t, 'passportBrowser.js', [[320,568],[568,320],[1280,900]],
     ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']));
+
+test('Live IST and simulation controls stay usable in all languages and themes', { timeout: 60000 }, t =>
+  checkBrowser(t, 'dashboardTime.js', [[320,568],[375,690],[568,320],[844,390],[1280,900]],
+    ['--disable-gpu']));

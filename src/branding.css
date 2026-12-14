@@ -125,15 +125,17 @@ html .student-diary .student-paints button[aria-pressed=true] { border-color:var
   padding:9px 16px; pointer-events:auto; border-radius:14px; background:var(--raised); color:var(--action);
   border:1px solid var(--edge); font:650 14px/1.4 system-ui; cursor:pointer;
 }
+@media(max-width:990px) {
+  html .info-panel { max-height:min(39dvh,calc(100dvh - 70px - var(--clock-clearance))); }
+}
 @media(max-width:760px) {
-  html .info-panel { max-height:min(39dvh,calc(100dvh - 205px)); }
   .surface-controls { flex-wrap:wrap; }
   .surface-controls span { text-align:center; font-size:11px; }
 }
 @media(max-height:480px) {
   .pjmc-launch-brand-tag { margin:0; }
   .pjmc-launch-brand-tag img, .pjmc-launch-brand-tag .launch-brand-sub { display:none; }
-  html .info-panel { bottom:70px; max-height:calc(100dvh - 140px); }
+  html .info-panel { bottom:var(--clock-clearance, 84px); max-height:calc(100dvh - 70px - var(--clock-clearance, 84px)); }
 }
 
 html .pjmc-modal button.visit-base {

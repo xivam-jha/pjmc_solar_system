@@ -21,7 +21,7 @@
 }
 html :is(.hud .top-bar,.hud .body-list,.info-panel,.pjmc-modal-window,.flight-settings-panel,
 .pjmc-telemetry-bar,.pjmc-nav-pointer,.surface-controls,.loading-box,.meteor-health,
-.hud.mobile-menu-open .view-controls,.hud.mobile-menu-open .time-bar) {
+.hud.mobile-menu-open .view-controls,.hud .time-bar) {
   background: var(--surface); color: var(--ink); border: 1px solid var(--edge);
   box-shadow: var(--relief); text-shadow: none;
 }
@@ -76,7 +76,11 @@ html .surface-controls {position:fixed;z-index:50;left:50%;bottom:max(16px,env(s
 }
 html .pjmc-telemetry-bar .gold-label {color:var(--action)!important;}
 html .pjmc-nav-pointer {background:transparent;border:0;box-shadow:none;backdrop-filter:none;}
-html .hud .time-bar :is(.hud-btn,.sim-date-wrap) {color:var(--ink);}
+html .hud .time-bar :is(.hud-btn, .speed-select):focus-visible {
+  outline: 2px solid var(--action);
+  outline-offset: 2px;
+}
+html .hud .time-bar :is(.now-btn, .speed-select) { color: var(--action); }
 html .pjmc-knob-core {background:var(--brand);box-shadow:none;}
 html .pjmc-knob-pip {background:var(--raised);box-shadow:none;}
 /* Status messages stay at the edge of the field of view. */
@@ -86,9 +90,6 @@ html .pjmc-explorer-ui .student-flight-tip {
   color:var(--ink);font:11px/1.3 system-ui;pointer-events:none;
 }
 html .pjmc-explorer-ui .student-flight-tip:empty {display:none;}
-@media(min-width:761px) {
-  html .hud .time-bar {background:var(--surface);border-color:var(--edge);color:var(--ink);box-shadow:var(--relief);}
-}
 .repair-drone-marker {
   --marker-width:min(214px, calc(100% - 16px));
   position:absolute; z-index:2; pointer-events:none; box-sizing:border-box;
@@ -132,7 +133,7 @@ html .hud .top-bar .planet-light:focus-visible {
   outline: 2px solid var(--action);
   outline-offset: 2px;
 }
-@media (max-width: 760px) {
+@media (max-width: 990px) {
   html .hud .top-bar .pjmc-app-title {
     width: calc(100% - 54px);
     max-width: none;

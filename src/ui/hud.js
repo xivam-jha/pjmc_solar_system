@@ -1,6 +1,6 @@
 import { appearanceSelect } from './appearance.js';
 /**
- * Responsive HUD with body search, English/Hindi labels, and PJMC Student Branding.
+ * Responsive HUD with body search, English, Hindi and Maithili labels, and PJMC Student Branding.
  */
 import { SPEED_PRESETS } from '../data/celestialBodies.js';
 import { BRAND, getMonogramSvg } from '../config/brand.js';
@@ -37,8 +37,6 @@ const HI = {
   LABELS: 'नाम',
   'FREE CAM': 'मुक्त कैमरा',
   'RESET VIEW': 'दृश्य रीसेट',
-  'SIMULATED TIME': 'वर्तमान समय (IST)',
-  '● NOW': '● अभी',
   '1 HR/S': '1 घंटा/से',
   '1 DAY/S': '1 दिन/से',
   '1 MO/S': '1 माह/से',
@@ -50,7 +48,7 @@ const HI = {
 };
 
 import { nextLanguage, word } from '../science/language.js';
-const MAI = { ...HI, SEARCH:'ग्रह ताकू…', 'FREE CAM':'मुक्त कैमरा', 'RESET VIEW':'मूल दृश्य', BODIES:'ग्रह आ उपग्रह', 'TRUE SCALE':'वास्तविक माप', '● NOW':'● एखन', 'REAL TIME':'वर्तमान समय', '1 HR/S':'1 घंटा/से', 'SIMULATED TIME':'सिमुलेशन समय' };
+const MAI = { ...HI, SEARCH:'ग्रह ताकू…', 'FREE CAM':'मुक्त कैमरा', 'RESET VIEW':'मूल दृश्य', BODIES:'ग्रह आ उपग्रह', 'TRUE SCALE':'वास्तविक माप', 'REAL TIME':'वर्तमान समय', '1 HR/S':'1 घंटा/से' };
 const translate = (text, lang) => word(lang,text,HI[text] || text,MAI[text] || text);
 
 function el(tag, className, text) {
@@ -191,7 +189,6 @@ export function createHUD(app, bodyList) {
     setMobileMenu(false);
     app.onStartExplore?.();
   });
-  hud.append(mobileExploreBtn);
 
   // 3. Body Search Panel
   const listWrap = el('aside', 'body-list');
@@ -234,23 +231,62 @@ export function createHUD(app, bodyList) {
 
   // 4. Time Controls Bar
   const timeBar = el('footer', 'time-bar');
-  const playBtn = button('❚❚', 'play-btn', () => app.onTogglePlay());
+  const dateGroup = el('div', 'date-group');
+  function readout(name) {
+    const wrap = el('div', 'clock-readout ' + name + '-clock');
+    const label = el('div', 'clock-label');
+    const time = el('strong', 'clock-time');
+    const date = el('span', name + '-date');
+    wrap.append(label, time, date);
+    dateGroup.append(wrap);
+    return { label, time, date };
+  }
+  const live = readout('live');
+  const simulated = readout('sim');
+  const nowBtn = button('', 'now-btn', () => app.onGoToNow());
+  dateGroup.append(nowBtn);
+
+  const actions = el('div', 'time-actions');
+  const playBtn = button('', 'play-btn', () => app.onTogglePlay());
   const speeds = el('div', 'speed-group');
+  const speedSelect = el('select', 'speed-select');
   const speedButtons = SPEED_PRESETS.map((preset, i) => {
     const b = button(preset.label, 'speed-btn', () => app.onSetSpeed(i));
     speeds.append(b);
+    speedSelect.add(new Option(preset.label, String(i)));
     return b;
   });
-  const dateWrap = el('div', 'sim-date-wrap');
-  const dateLabel = el('div', 'sim-date-label', 'CURRENT TIME (IST)');
-  const dateEl = el('div', 'sim-date', '—');
-  dateWrap.append(dateLabel, dateEl);
-  const nowBtn = button('● NOW', 'now-btn', () => app.onGoToNow());
-  nowBtn.title = 'Return to current time';
-  const dateGroup = el('div', 'date-group');
-  dateGroup.append(dateWrap, nowBtn);
-  timeBar.append(playBtn, speeds, dateGroup);
+  speedSelect.addEventListener('change', () => app.onSetSpeed(speedSelect.selectedIndex));
+  actions.append(playBtn, speeds, speedSelect, mobileExploreBtn);
+  timeBar.append(dateGroup, actions);
   hud.append(timeBar);
+
+  let dateFormat, timeFormat;
+  function renderClockText() {
+    // Reuse formatters between frames. Both clocks use IST, even outside India.
+    const locale = [lang + '-IN', 'en-IN'];
+    dateFormat = new Intl.DateTimeFormat(locale, {
+      timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric',
+    });
+    timeFormat = new Intl.DateTimeFormat(locale, {
+      timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true,
+    });
+    live.label.textContent = word(lang, 'Live time', 'वर्तमान समय', 'एखनक समय') + ' · IST';
+    simulated.label.textContent = word(lang, 'Simulated time', 'सिमुलेशन समय', 'सिमुलेशन समय');
+    speedSelect.setAttribute('aria-label', word(lang, 'Simulation speed', 'सिमुलेशन की गति', 'सिमुलेशनक गति'));
+    speedButtons.forEach((b, i) => {
+      const title = translate(SPEED_PRESETS[i].label, lang);
+      b.textContent = title;
+      speedSelect.options[i].text = title;
+    });
+  }
+
+  function writeDate(readout, ms) {
+    const time = timeFormat.format(ms);
+    const date = dateFormat.format(ms);
+    if (readout.time.textContent !== time) readout.time.textContent = time;
+    if (readout.date.textContent !== date) readout.date.textContent = date;
+  }
 
   // 5. Global Brand Signature Footer
   const brandFooter = el('div', 'pjmc-global-footer');
@@ -294,9 +330,7 @@ export function createHUD(app, bodyList) {
     mobileExploreBtn.textContent = translate('🚀 EXPLORE SPACE', lang);
     heading.textContent = translate('BODIES', lang);
     search.placeholder = translate('SEARCH', lang);
-    dateLabel.textContent = translate('SIMULATED TIME', lang);
-    nowBtn.textContent = translate('● NOW', lang);
-    speedButtons.forEach((b, i) => (b.textContent = translate(SPEED_PRESETS[i].label, lang)));
+    renderClockText();
     for (const body of bodyList) itemButtons.get(body.id).textContent = translate(body.name, lang);
     if (gfText) {
       gfText.textContent =
@@ -341,16 +375,25 @@ export function createHUD(app, bodyList) {
       currentQualityTier = tier;
       updateQualityLabel();
     },
-    setDate(text, live) {
-      dateLabel.textContent = live ? word(lang,'NOW (IST)','अभी (IST)','एखन (IST)') : word(lang,'SIMULATED TIME','सिमुलेशन समय','सिमुलेशन समय');
-      dateEl.textContent = text;
+    setDates(nowMs, simulatedMs) {
+      writeDate(live, nowMs);
+      writeDate(simulated, simulatedMs);
     },
-    setPlaying(playing) {
+    setTimeControls({playing, speedIndex, live: synced}) {
       playBtn.textContent = playing ? '❚❚' : '▶';
-      playBtn.classList.toggle('paused', !playing);
-    },
-    setActiveSpeed(index) {
-      speedButtons.forEach((b, i) => b.classList.toggle('active', i === index));
+      playBtn.setAttribute('aria-label', playing
+        ? word(lang, 'Pause simulation', 'सिमुलेशन रोकें', 'सिमुलेशन रोकू')
+        : word(lang, 'Resume simulation', 'सिमुलेशन चलाएँ', 'सिमुलेशन चलाउ'));
+      nowBtn.textContent = synced
+        ? word(lang, '✓ Live', '✓ लाइव', '✓ लाइव')
+        : word(lang, 'Go Live', 'लाइव देखें', 'लाइव देखू');
+      nowBtn.title = word(lang, 'Sync with the current time', 'वर्तमान समय से मिलाएँ', 'एखनक समय सँ मिलाउ');
+      nowBtn.classList.toggle('active', synced);
+      speedSelect.selectedIndex = speedIndex;
+      speedButtons.forEach((b, i) => {
+        b.classList.toggle('active', i === speedIndex);
+        b.setAttribute('aria-pressed', String(i === speedIndex));
+      });
     },
     setScaleMode(mode) {
       vizBtn.classList.toggle('active', mode === 'viz');

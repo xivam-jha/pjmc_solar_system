@@ -47,16 +47,22 @@ Requires Node.js ≥ 20.19 (any recent LTS).
 | Focus & follow a body | Click it in 3D, click its floating label, or use the BODIES list |
 | Free camera | Click empty space, or the FREE CAM button |
 | Default overview | RESET VIEW |
-| Time | Play/pause + presets: real time, 1 hr/s, 1 day/s, 1 month/s, 1 year/s |
-| Jump to the present | ● NOW (also drops the rate to real time so the clock stays at "now") |
+| Time | Play/pause and speed presets for real time, **1 hr/s (default)**, 1 day/s, 1 month/s and 1 year/s |
+| Jump to the present | Go Live resumes the simulation and synchronizes it with the device clock |
 | Scale | VISUALIZATION ↔ TRUE SCALE (animated transition) |
 | Clutter | ORBITS and LABELS toggles |
 
-The date/time bar shows the current clock in India Standard Time (IST) by default. The simulation starts at real time; the speed presets let you accelerate it. Search planets and moons in English or Hindi, and use the language toggle for the interface. Focus Mars, then zoom close or choose Explore Mars surface to descend to an illustrative crater field. Drag to look around, move forward to explore, and choose Solar system to return. The appearance selector supports Light, Dark and System default.
+The bottom bar shows live and simulated dates and times together in India Standard Time (IST).
+Each new load or refresh starts at the current instant and advances one simulated hour per second.
+Pause freezes the simulation while the live clock keeps ticking. Speed changes preserve the simulated
+date, including when selecting real-time speed. Use Go Live to return to the present.
+The session keeps its speed and pause state through backgrounding, planet views and missions.
+
+Search planets and moons in English or Hindi, and use the language toggle for the interface. Focus Mars, then zoom close or choose Explore Mars surface to descend to an illustrative crater field. Drag to look around, move forward to explore, and choose Solar system to return. The appearance selector supports Light, Dark and System default.
 
 **Position accuracy note:** the eight planets use JPL Table 1 Keplerian elements for 1800–2050 (Earth uses the Earth–Moon barycenter). Outside that interval, and for moons and Pluto, circular-orbit approximations are used, not a precision ephemeris. Its positions update with the current date/time, but they should not be used for scientific navigation or exact sky predictions. Bundled 2K image maps are loaded first, with procedural fallback.
 
-The simulated date is shown in the bottom bar. The info panel (name, type, diameter,
+The info panel (name, type, diameter,
 distance, periods, tilt, moons, and a fact) opens whenever a body is selected.
 
 ## Scale strategy
@@ -121,8 +127,8 @@ real in both modes**, and planets start at their approximate real present-day po
 - **`chunkSizeWarningLimit` is raised to 1200 kB** in `vite.config.js`: three.js is a
   single ~600 kB library chunk and code-splitting it brings no benefit to a one-page
   WebGL app. This keeps `npm run build` warning-free without hiding real issues.
-- **Sim clock starts at the real current date**, advances with the chosen multiplier,
-  and is clamped to JavaScript's valid `Date` range (~year 275,000) at 1 yr/s.
+- **Simulation clock** uses visible elapsed time. At the date limit (`8.6e15` ms since the Unix
+  epoch) it starts again at the current instant at 1 hr/s to keep the planets moving.
 
 ## Project structure
 
@@ -131,7 +137,8 @@ solar-system/
 ├── index.html                       # static shell + loading overlay
 ├── vite.config.js
 ├── src/
-│   ├── main.js                      # renderer, camera, sim clock, scales, focus/follow, picking
+│   ├── main.js                      # renderer, camera, scales, focus/follow, picking
+│   ├── SimulationClock.js           # session time, speed presets and live sync
 │   ├── styles.css                   # dark mission-control theme, responsive
 │   ├── data/celestialBodies.js      # the data table driving everything
 │   ├── objects/

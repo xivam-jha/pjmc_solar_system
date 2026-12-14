@@ -18,9 +18,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   CELESTIAL_BODIES,
   SUN_DATA,
-  SPEED_PRESETS,
-  DEFAULT_SPEED_INDEX,
-  J2000_MS,
   AU_KM,
 } from './data/celestialBodies.js';
 
@@ -31,6 +28,7 @@ import { createNightSideLight } from './objects/NightSideLight.js';
 import { createStarfield } from './objects/Starfield.js';
 import { AsteroidBelt } from './objects/AsteroidBelt.js';
 import { createConstellationText } from './objects/ConstellationText.js';
+import { SimulationClock } from './SimulationClock.js';
 import { createHUD } from './ui/hud.js';
 import { InfoPanel } from './ui/infoPanel.js';
 import { Labels } from './ui/labels.js';
@@ -729,25 +727,7 @@ async function init() {
   // SIMULATION CLOCK
   // ================================================
 
-  const epochMs = Date.now();
-
-  let simMs = 0;
-
-  let playing = true;
-
-  let speedIndex =
-    DEFAULT_SPEED_INDEX;
-
-  const MAX_SIM_MS =
-    8.6e15 - epochMs;
-
-  const daysSinceJ2000 = () =>
-
-    (
-      epochMs +
-      simMs -
-      J2000_MS
-    ) / 86_400_000;
+  const clock = new SimulationClock();
 
   // ================================================
   // PLANET FOCUS STATE
@@ -1312,6 +1292,7 @@ async function init() {
         labels.setLanguage(lang);
 
         aboutModal.setLanguage(lang);
+        refreshTimeControls();
       },
 
       onOpenAbout: () =>
@@ -1364,31 +1345,18 @@ async function init() {
       // ============================================
 
       onTogglePlay: () => {
-
-        playing = !playing;
-
-        hud.setPlaying(playing);
+        clock.togglePlay();
+        refreshTimeControls();
       },
 
-      onSetSpeed: (i) => {
-
-        speedIndex = i;
-
-        hud.setActiveSpeed(i);
+      onSetSpeed: (index) => {
+        clock.setSpeed(index);
+        refreshTimeControls();
       },
 
       onGoToNow: () => {
-
-        playing = true;
-        hud.setPlaying(true);
-        simMs =
-          Date.now() - epochMs;
-
-        speedIndex = 0;
-
-        hud.setActiveSpeed(0);
-
-        refreshDateReadout();
+        clock.goLive();
+        refreshTimeControls();
       },
 
       onSetScaleMode:
@@ -1449,7 +1417,7 @@ async function init() {
 
           planet.update(
 
-            daysSinceJ2000(),
+            clock.daysSinceJ2000,
 
             scaleAPI
           );
@@ -1495,9 +1463,13 @@ async function init() {
 
   let labelsEnabled = true;
 
-  hud.setActiveSpeed(speedIndex);
+  function refreshTimeControls() {
+    hud.setTimeControls(clock);
+    const now = Date.now();
+    hud.setDates(now, clock.live ? now : clock.timeMs);
+  }
 
-  hud.setPlaying(playing);
+  refreshTimeControls();
 
   // ================================================
   // PLANET LABELS
@@ -2012,47 +1984,8 @@ async function init() {
 
   const timer = new THREE.Timer();
 
-  let dateAccum = 1;
-
-  // ================================================
-  // SIMULATION DATE READOUT
-  // ================================================
-
-  function refreshDateReadout() {
-
-    const d =
-      new Date(epochMs + simMs);
-
-    const ist =
-      new Intl.DateTimeFormat(
-
-        hud.getLanguage() + '-IN',
-
-        {
-
-          timeZone: 'Asia/Kolkata',
-
-          year: 'numeric',
-
-          month: 'short',
-
-          day: '2-digit',
-
-          hour: '2-digit',
-
-          minute: '2-digit',
-
-          second: '2-digit',
-
-          hour12: false,
-        }
-
-      ).format(d);
-
-    hud.setDate(
-      `${ist} IST`, playing && speedIndex === 0 && Math.abs(d.getTime() - Date.now()) < 2000
-    );
-  }
+  timer.connect(document);
+  let lastReadout = -1;
 
   // ================================================
   // RENDER LOOP
@@ -2095,22 +2028,20 @@ async function init() {
     // SIMULATION CLOCK
     // ==============================================
 
-    if (playing && !explorerModeActive) {
-
-      simMs = Math.min(
-
-        simMs +
-
-          dt *
-          1000 *
-          SPEED_PRESETS[speedIndex].mult,
-
-        MAX_SIM_MS
-      );
+    if (!explorerModeActive) {
+      // Use visible elapsed time even on slower devices. The capped physics
+      // step above is for animation, not for measuring a real second.
+      const now = Date.now();
+      const reset = clock.advance(elapsed, now);
+      if (reset) hud.setTimeControls(clock);
+      const readout = Math.floor(now / 250);
+      if (reset || readout !== lastReadout) {
+        lastReadout = readout;
+        hud.setDates(now, clock.timeMs);
+      }
     }
 
-    const days =
-      daysSinceJ2000();
+    const days = clock.daysSinceJ2000;
 
     // ==============================================
     // UPDATE CELESTIAL OBJECTS
@@ -2207,7 +2138,7 @@ async function init() {
 
     // ==============================================
     // Only show the fictional orbits in the illustrative Earth view.
-    exhibits.update(camera,playing ? dt : 0,
+    exhibits.update(camera, clock.playing ? dt : 0,
       !explorerModeActive && followed?.id === 'earth' && scaleState.mix === 0,
       labelsEnabled && !focusTweenActive);
     exhibits.renderPreview(renderer);
@@ -2228,19 +2159,6 @@ async function init() {
         camera
       );
     }
-
-    // ==============================================
-    // SIMULATION DATE
-    // ==============================================
-
-    dateAccum += dt;
-
-    if (dateAccum > 0.25) {
-
-      dateAccum = 0;
-
-      refreshDateReadout();
-    }
   }
 
   // ================================================
@@ -2251,7 +2169,7 @@ async function init() {
 
   sun.update(
 
-    daysSinceJ2000(),
+    clock.daysSinceJ2000,
 
     scaleAPI,
 
@@ -2262,7 +2180,7 @@ async function init() {
 
     planet.update(
 
-      daysSinceJ2000(),
+      clock.daysSinceJ2000,
 
       scaleAPI
     );
@@ -2270,7 +2188,7 @@ async function init() {
 
   belt.update(
 
-    daysSinceJ2000(),
+    clock.daysSinceJ2000,
 
     scaleAPI.orbitRadiusOfAU
   );

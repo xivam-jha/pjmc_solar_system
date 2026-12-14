@@ -350,7 +350,7 @@ body {
   left: 12px;
 }
 
-/* ---------------- time bar ---------------- */
+/* ---------------- dashboard clocks ---------------- */
 
 .time-bar {
   position: absolute;
@@ -358,69 +358,83 @@ body {
   left: 0;
   right: 0;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   justify-content: center;
-  gap: 10px;
-  padding: 14px 16px 16px;
-  flex-wrap: wrap;
-}
-
-.play-btn {
-  width: 44px;
-  font-size: 12px;
-  color: var(--accent);
-}
-
-.play-btn.paused {
-  color: var(--text);
-}
-
-.speed-group {
-  display: flex;
-}
-
-.speed-group .hud-btn + .hud-btn {
-  border-left: none;
+  gap: 24px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  font: 500 12px/1.25 system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
 }
 
 .date-group {
+  display: grid;
+  grid-template-columns: repeat(2, 142px) auto;
+  align-items: center;
+}
+
+.clock-readout {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.live-clock { border-right: 1px solid var(--edge); }
+.clock-label {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
 }
 
-.sim-date-wrap {
-  pointer-events: auto;
+.live-clock .clock-label::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #1baf76;
+  box-shadow: 0 0 0 3px #1baf761a;
+}
+
+.clock-time {
+  color: var(--ink);
+  font-size: 17px;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.sim-clock .clock-time { color: var(--action); }
+.time-actions, .speed-group {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 4px 14px;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  backdrop-filter: blur(8px);
+  align-items: center;
+  gap: 8px;
 }
 
-/* NOW button: visually joined to the date readout it acts on. */
-.now-btn {
-  border-left: none;
-  color: var(--accent);
+.time-bar :is(.hud-btn, .speed-select) {
+  min-height: 44px;
+  padding: 6px 12px;
+  font: 650 12px/1.3 system-ui, sans-serif;
+  letter-spacing: normal;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.now-btn:hover {
-  background: var(--accent-dim);
-  color: var(--accent);
-}
-
-.sim-date-label {
-  font-size: 8px;
-  letter-spacing: 0.3em;
-  color: var(--text-dim);
-}
-
-.sim-date {
-  font-size: 12px;
-  letter-spacing: 0.12em;
-  color: var(--accent);
-  min-width: 17ch;
+.time-bar .now-btn { min-width: 84px; }
+.time-bar .play-btn { width: 44px; font-size: 16px; }
+.speed-select { display: none; }
+@media (min-width: 991px) {
+  /* Fit the body list between wrapped navigation and the clock bar. */
+  .hud {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hud .top-bar, .hud .time-bar, .hud .body-list { position: static; }
+  .hud .body-list { margin: 12px 18px; max-height: calc(100% - 56px); align-self: start; }
+  .hud .view-controls .explore-btn { min-height: 40px; }
 }
 
 /* ------------------------------------------------------------------ */
@@ -601,7 +615,7 @@ body {
 /* Mobile                                                               */
 /* ------------------------------------------------------------------ */
 
-@media (max-width: 760px) {
+@media (max-width: 990px) {
   .top-bar {
     padding: 10px;
     gap: 8px;
@@ -635,7 +649,7 @@ body {
 
   .info-panel {
     top: auto;
-    bottom: 128px; /* clear the wrapped time bar */
+    bottom: var(--clock-clearance);
     right: 10px;
     left: 10px;
     width: auto;
@@ -646,17 +660,6 @@ body {
   .info-panel.hidden {
     transform: translateY(12px);
   }
-
-  .time-bar {
-    gap: 6px;
-    padding: 8px 6px 10px;
-  }
-
-  .sim-date { font-size: 10px; letter-spacing: 0; min-width: 0; }
-  .sim-date-wrap { padding: 4px 7px; }
-  .sim-date-label { letter-spacing: .08em; }
-  .speed-btn { padding: 6px 5px; font-size: 8px; letter-spacing: 0; }
-  .time-bar { max-height: 125px; overflow: visible; }
 }
 
 /* ================================================================== */
@@ -2038,7 +2041,7 @@ body {
 /* Global Brand Signature Footer */
 .pjmc-global-footer {
   position: fixed;
-  bottom: 74px;
+  bottom: calc(86px + env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -2334,7 +2337,8 @@ body {
 
 /* Compact phone/tablet navigation; flight controls retain their own layout. */
 .mobile-menu-btn, .mobile-explore-btn { display: none; }
-@media (max-width: 760px) {
+@media (max-width: 990px) {
+  :root { --clock-clearance: calc(144px + env(safe-area-inset-bottom)); }
   .hud .top-bar { height: 64px; padding: 10px 12px; flex-wrap: nowrap; align-items: center; background: linear-gradient(#060e20dd, #060e2000); }
   .hud .pjmc-app-title { width: auto; max-width: calc(100% - 178px); }
   .hud .pjmc-title-brand-row { gap: 7px; }
@@ -2343,23 +2347,57 @@ body {
   .hud .pjmc-title-inst, .hud .title-sub-row, .hud .pjmc-brand-pill { display: none; }
   .hud .mobile-menu-btn { display: grid; place-items: center; position: absolute; right: 12px; top: 10px; width: 44px; height: 44px; padding: 0; border-radius: 10px; font: 22px system-ui; background: #121e30; color: #edf5ff; }
   .hud .view-controls { display: none; }
-  .hud.mobile-menu-open .view-controls { display: flex; position: fixed; top: 66px; left: 12px; right: 12px; max-height: calc(100dvh - 250px); overflow-y: auto; padding: 14px; gap: 8px; background: #101c2bf5; border: 1px solid #ffffff24; border-radius: 14px; box-shadow: 0 14px 40px #0008; pointer-events: auto; z-index: 30; }
+  .hud.mobile-menu-open .view-controls { display: flex; position: fixed; top: 66px; left: 12px; right: 12px; max-height: calc(100dvh - 74px - var(--clock-clearance)); overflow-y: auto; padding: 14px; gap: 8px; background: #101c2bf5; border: 1px solid #ffffff24; border-radius: 14px; box-shadow: 0 14px 40px #0008; pointer-events: auto; z-index: 30; }
   .hud.mobile-menu-open .view-controls .hud-btn { min-height: 44px; padding: 10px 12px; font: 11px system-ui; letter-spacing: .04em; border-radius: 7px; }
   .hud .view-controls .explore-btn { display: none; }
   .hud .view-controls .bodies-toggle { position: static; display: inline-flex; align-items: center; }
-  .hud .body-list { top: 118px; left: 24px; max-height: calc(100dvh - 280px); z-index: 40; }
-  .hud .mobile-explore-btn { display: flex; align-items: center; justify-content: center; position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); min-height: 58px; min-width: 186px; max-width: calc(100vw - 100px); padding: 16px 20px; background: #e6c991; color: #1d2027; border: 1px solid #f4dfb4; border-radius: 14px; font: 750 14px system-ui; letter-spacing: .035em; box-shadow: 0 8px 30px #0007; z-index: 35; }
-  .hud .mobile-explore-btn:hover { background: #f3dbac; transform: none; }
-  .hud .time-bar { position: fixed; left: 16px; right: auto; bottom: calc(16px + env(safe-area-inset-bottom)); transform: none; width: auto; padding: 0; background: none; border: 0; gap: 0; }
-  .hud .time-bar .play-btn { height: 58px; width: 58px; border-radius: 14px; font-size: 19px; }
-  .hud .time-bar .speed-group, .hud .time-bar .date-group { display: none; }
-  .hud.mobile-menu-open .time-bar { left: 12px; right: 12px; bottom: calc(90px + env(safe-area-inset-bottom)); width: auto; padding: 10px; display: flex; flex-wrap: wrap; gap: 8px; border: 1px solid #ffffff24; border-radius: 12px; background: #101c2bf5; pointer-events: auto; }
-  .hud.mobile-menu-open .time-bar .play-btn { display: none; }
-  .hud.mobile-menu-open .time-bar .speed-group, .hud.mobile-menu-open .time-bar .date-group { display: flex; flex-wrap: wrap; gap: 3px; }
-  .hud.mobile-menu-open .speed-btn { min-height: 40px; padding: 7px; }
+  .hud .body-list { top: 118px; left: 24px; max-height: calc(100dvh - 124px - var(--clock-clearance)); z-index: 40; }
+  .hud .time-bar {
+    position: fixed;
+    left: max(10px, env(safe-area-inset-left));
+    right: max(10px, env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    margin: auto;
+    max-width: 480px;
+    padding: 10px;
+    border-radius: 19px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .date-group { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+  .clock-readout { font-size: 11px; }
+  .clock-time { font-size: 15px; }
+  .clock-label { font-size: 10.5px; }
+  .hud .time-actions { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.5fr); }
+  .hud .time-bar :is(.hud-btn, .speed-select) { padding: 6px; }
+  .hud .speed-group { display: none; }
+  .hud .speed-select { display: block; width: 100%; min-width: 0; text-align: center; }
+  .hud .mobile-explore-btn { display: block; white-space: normal; }
+  .hud .now-btn { min-width: 74px; }
   .hud .pjmc-global-footer { display: none; }
 }
-@media (max-width: 360px) { .hud .pjmc-brand-main { font-size: 9px; letter-spacing: 0; } .hud .pjmc-nav-logo { width: 23px; height: 23px; } .hud .mobile-explore-btn { min-width: 174px; font-size: 13px; } }
+@media (max-width: 360px) {
+  .hud .pjmc-brand-main { font-size: 9px; letter-spacing: 0; }
+  .hud .pjmc-nav-logo { width: 23px; height: 23px; }
+  .hud .time-bar { padding-inline: 7px; }
+  .clock-time { font-size: 13px; }
+  .clock-readout { font-size: 10px; }
+  .clock-label { font-size: 10px; }
+  .hud .time-bar :is(.mobile-explore-btn, .speed-select, .now-btn) { font-size: 11px; padding-inline: 3px; }
+  .hud .now-btn { min-width: 64px; }
+}
+@media (min-width: 550px) and (max-width: 990px) {
+  :root { --clock-clearance: calc(92px + env(safe-area-inset-bottom)); }
+  .hud .time-bar { max-width: 840px; grid-template-columns: 1.1fr 1fr; }
+  .hud .time-actions { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.2fr); gap: 6px; }
+}
+@media (min-width: 550px) and (max-width: 640px) {
+  .hud .time-bar :is(.mobile-explore-btn, .speed-select, .now-btn) { font-size: 11px; padding-inline: 3px; }
+  .hud .now-btn { min-width: 66px; }
+  .clock-time { font-size: 13px; }
+  .clock-label { font-size: 10px; }
+}
 
 /* Shared glass surface system: translucent, readable, and quiet highlights. */
 :root {
@@ -2376,7 +2414,7 @@ body {
 }
 .pjmc-modal-window, .pjmc-settings-window, .flight-settings-panel, .body-list, .info-panel,
 .pjmc-telemetry-bar, .pjmc-portrait-hint, .student-flight-tip, .pjmc-nav-pointer,
-.hud.mobile-menu-open .view-controls, .hud.mobile-menu-open .time-bar, .loading-box {
+.hud.mobile-menu-open .view-controls, .loading-box {
   background: var(--glass-panel); border: 1px solid var(--glass-border);
   backdrop-filter: blur(22px) saturate(125%); -webkit-backdrop-filter: blur(22px) saturate(125%);
   box-shadow: var(--glass-shadow); border-radius: 18px; color: #eaf1f8;
@@ -2387,7 +2425,7 @@ body {
 .pjmc-modal-title { font-family: system-ui,sans-serif; font-size: 22px; font-weight: 600; letter-spacing: -.04em; text-shadow: none; }
 .pjmc-sub-title { color: #c6b994; font-size: 9px; letter-spacing: .15em; }
 .pjmc-modal-header { border-bottom-color: #ffffff15; }
-.pjmc-btn-primary, .hud .mobile-explore-btn { background: linear-gradient(135deg,rgba(243,219,164,.9),rgba(194,160,100,.86)); border: 1px solid #fff2ca70; color: #25231e; box-shadow: inset 0 1px 0 #fff6,0 5px 24px #0003; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); text-shadow:none; border-radius:12px; font-family:system-ui,sans-serif;letter-spacing:.02em; }
+.pjmc-btn-primary { background: linear-gradient(135deg,rgba(243,219,164,.9),rgba(194,160,100,.86)); border: 1px solid #fff2ca70; color: #25231e; box-shadow: inset 0 1px 0 #fff6,0 5px 24px #0003; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); text-shadow:none; border-radius:12px; font-family:system-ui,sans-serif;letter-spacing:.02em; }
 .pjmc-btn-primary:hover { background: rgba(245,221,173,.96);color:#25231e;box-shadow:0 6px 25px #0003; }
 .pjmc-modal button:focus-visible, .hud button:focus-visible { outline:2px solid #f2d49a;outline-offset:3px; }
 .pjmc-portrait-hint { font-family:system-ui,sans-serif;font-size:12px; }
