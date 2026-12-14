@@ -85,3 +85,18 @@ Reuse the precision controls shared by SpaDeX and Space Debris Capture. Keep loo
 - [NASA — Communication Delays for Crewed Mars Missions](https://ntrs.nasa.gov/citations/20220013418)
 - [NASA — Europa Clipper Mission Overview](https://science.nasa.gov/mission/europa-clipper/mission-overview/)
 - [ESA — ClearSpace-1](https://www.esa.int/articles/about-us/directorates/operations/space-safety/clearspace/esa-advances-clearspace-1-development)
+
+## Flight camera, solar safety and Control Centre
+
+- In exterior flight, pinch the sky or scroll the mouse wheel. Drag with one finger to look around and double tap to restore the chase distance. Cockpit view keeps a fixed field of view. The wide camera rises above the orbital plane and shows PJMC-01, its course and the next objective.
+- Camera range is an illustrative local distance at 20 metres per game unit. The altitude above the Sun is calculated separately from the model's fractional solar radius. The planets, orbital spacing and spacecraft use different scales. These readings are for the game and cannot predict real spacecraft temperatures or safe distances.
+- At 25%, 50%, 80% and 100% heat the warning escalates. Automatic escape turns the current craft outward at the normal steering limit. Manual control returns after exposure ends and heat falls to 65%. With assistance disabled, sustained exposure at 100% damages the hull. The critical warning remains visible even with the meters hidden.
+- Open Flight Control Centre from the sliders button or Pause. Edit layout by dragging or pinching a control, then choose Done. Each orientation has its own positions. Test flight runs a separate practice scene with the draft controls. Save applies the changes. Closing without saving discards them. Resume explicitly continues the mission.
+- Pilot settings and the custom preset are local to the current student or guest on this device. Resetting preferences leaves mission records, unlocked skins and the passport alone. Battery saver caps flight at 30 FPS and reduces effects.
+
+### Verification on a device
+
+1. In the Moon mission, hold speed and steer simultaneously. Pinch only on the sky and check that the mission timer continues. Verify the pause button and both routes to settings in each orientation.
+2. Drag, resize and undo a control. Switch between Hindi, English and Maithili and test light and dark appearance. Test the draft, cancel it, then save it. Check retention after reopening for the same student and isolation after switching accounts.
+3. Fly near the Sun in free flight. Inspect the warning progression, turning direction, cooling and manual handoff. Repeat with sound muted and then with automatic escape disabled. Verify checkpoint recovery.
+4. Leave flight and check that ordinary dashboard zoom, quality, stars and solar effects return. Confirm vibration behaviour on supported Android WebViews.

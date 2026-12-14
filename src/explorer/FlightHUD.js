@@ -6,7 +6,7 @@
  * - Navigation waypoint 3D-to-2D screen arrow & distance indicator
  * - Cockpit first-person holographic HUD reticle
  * - Mission Selection modal with cards
- * - In-flight Pause menu with quality & sound settings
+ * - In-flight Pause menu with personal flight settings
  * - Mission Accomplished victory dialog
  * - Mobile portrait orientation advisor
  */
@@ -28,7 +28,7 @@ export class FlightHUD {
   constructor(callbacks = {}) {
     this.callbacks = callbacks;
     this.progress = callbacks.progress;
-    // callbacks: onResume, onRestart, onSelectMission, onExitExplore, onToggleSound, onToggleQuality
+    // callbacks: onResume, onRestart, onSelectMission, onExitExplore, onOpenSettings
 
     this.root = document.createElement('div');
     this.root.className = 'pjmc-explorer-ui hidden';
@@ -534,16 +534,6 @@ export class FlightHUD {
             ⚙ FLIGHT CONTROLS SETTINGS
           </button>
 
-          <div class="pjmc-settings-row">
-            <span class="pjmc-opt-label">SOUND FX</span>
-            <button type="button" class="pjmc-opt-toggle active" id="pjmc-sound-toggle">ON</button>
-          </div>
-
-          <div class="pjmc-settings-row">
-            <span class="pjmc-opt-label">GRAPHICS QUALITY</span>
-            <button type="button" class="pjmc-opt-toggle" id="pjmc-quality-toggle">HIGH</button>
-          </div>
-
           <button type="button" class="pjmc-btn-secondary" id="student-camera">Switch camera</button>
           <button type="button" class="pjmc-btn-secondary" id="student-photo">Take photo</button>
           <button type="button" class="pjmc-btn-secondary" id="student-diary">Space Passport</button>
@@ -578,23 +568,6 @@ export class FlightHUD {
     const exitBtn = this.pauseModalEl.querySelector('#pjmc-pause-exit');
     exitBtn.addEventListener('click', () => this.callbacks.onExitExplore?.());
 
-    const soundToggle = this.pauseModalEl.querySelector('#pjmc-sound-toggle');
-    let soundOn = true;
-    soundToggle.addEventListener('click', () => {
-      soundOn = !soundOn;
-      soundToggle.textContent = soundOn ? 'ON' : 'MUTED';
-      soundToggle.classList.toggle('active', soundOn);
-      this.callbacks.onToggleSound?.(soundOn);
-    });
-
-    const qualToggle = this.pauseModalEl.querySelector('#pjmc-quality-toggle');
-    const qualities = ['HIGH', 'MED', 'LOW'];
-    let qualIdx = 0;
-    qualToggle.addEventListener('click', () => {
-      qualIdx = (qualIdx + 1) % qualities.length;
-      qualToggle.textContent = qualities[qualIdx];
-      this.callbacks.onToggleQuality?.(qualities[qualIdx]);
-    });
   }
 
   buildVictoryModal() {
@@ -800,13 +773,13 @@ export class FlightHUD {
     const controls = [
       ['#pjmc-pause-resume','Resume','जारी रखें','जारी राखू'],
       ['#pjmc-pause-restart','Restart mission','मिशन फिर शुरू करें','अभियान फेर शुरू करू'],
-      ['#pjmc-pause-settings','Flight controls','उड़ान के कंट्रोल','उड़ानक नियन्त्रण'],
+      ['#pjmc-pause-settings','Flight Control Centre','फ़्लाइट कंट्रोल सेंटर','उड़ान नियन्त्रण केन्द्र'],
       ['#student-camera','Switch camera','कैमरा बदलें','कैमरा बदलू'],
       ['#student-diary','Space Passport','अंतरिक्ष पासपोर्ट','अन्तरिक्ष पासपोर्ट'],
       ['#student-photo','Take photo','फ़ोटो लें','फोटो लिअ'],
       ['#pjmc-pause-exit','Return to solar system','सौरमंडल पर लौटें','सौरमंडल दिस लौटू']
     ];
-    const symbols = { '#pjmc-pause-resume':'play', '#pjmc-pause-restart':'retry', '#pjmc-pause-exit':'back' };
+    const symbols = { '#pjmc-pause-settings':'controls', '#pjmc-pause-resume':'play', '#pjmc-pause-restart':'retry', '#pjmc-pause-exit':'back' };
     for (const [selector,...words] of controls) {
       const button = this.pauseModalEl.querySelector(selector);
       button.textContent = t(...words);

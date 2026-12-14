@@ -1,7 +1,8 @@
+// The visualization enlarges the Sun. Keep its warning zone inside the Earth launch corridor.
 // Game-space altitude above the photosphere. The outer zone gives the pilot
 // time to turn around before hull damage starts.
 export function solarExposure(altitude, radius) {
-  return Math.max(0, Math.min(1, 1 - altitude / Math.max(8, radius * .9)));
+  return Math.max(0, Math.min(1, 1 - altitude / Math.min(4, radius * .22)));
 }
 
 export function advanceHeat(heat, exposure, dt) {

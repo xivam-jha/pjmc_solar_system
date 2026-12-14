@@ -67,6 +67,7 @@ const PROMINENCE_VERTEX = /* glsl */ `
 
 const PROMINENCE_FRAGMENT = /* glsl */ `
   uniform float uTime;
+  uniform float uIntensity;
   varying vec3 vSurface;
   varying vec3 vRay;
   #include <common>
@@ -159,7 +160,7 @@ const PROMINENCE_FRAGMENT = /* glsl */ `
     // Warm, denser roots grade into translucent red-orange tips.
     float heat = clamp((1.0 - h) * (0.70 + 0.22 * strands + 0.08 * fibre * detail), 0.0, 1.0);
     vec3 plasma = mix(vec3(0.72, 0.025, 0.004), vec3(1.0, 0.42, 0.046), heat * heat);
-    gl_FragColor = vec4(plasma, 0.68 * density);
+    gl_FragColor = vec4(plasma, 0.68 * density * uIntensity);
   }
 `;
 
@@ -192,7 +193,7 @@ export class Sun {
     // One back-facing shell. No camera-facing sprites, additive halos
     // or line bursts. Opaque foreground bodies still win the depth test.
     this.prominenceMaterial = new THREE.ShaderMaterial({
-      uniforms: { uTime: time },
+      uniforms: { uTime: time, uIntensity: { value: 1 } },
       vertexShader: PROMINENCE_VERTEX,
       fragmentShader: PROMINENCE_FRAGMENT,
       side: THREE.BackSide,

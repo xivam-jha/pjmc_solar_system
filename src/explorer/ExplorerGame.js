@@ -1,3 +1,8 @@
+import { FlightCamera } from './FlightCamera.js';
+import { EmergencyEscape } from './EmergencyEscape.js';
+import { FlightView } from './FlightView.js';
+import { FlightPractice } from './FlightPractice.js';
+import { t as flightText } from './FlightText.js';
 import { lunarBase, marsRover, disposeModel } from '../objects/SpaceModels.js';
 import { signPhoto } from './SpacePassport.js';
 import { language, word, flightNames } from '../science/language.js';
@@ -138,7 +143,7 @@ export class ExplorerGame {
 
     this.meteors.onDamage = () => {
 
-      this.audio.playBeep(140, .12);
+      this.audio.playBeep(140, .12, 'warning');
 
       this.hud?.showTip(
         'टक्कर! दिशा बदलें • 2 सेकंड की सुरक्षा मिली'
@@ -147,7 +152,7 @@ export class ExplorerGame {
 
     this.meteors.onPickup = () => {
 
-      this.audio.playBeep(1100, .12);
+      this.audio.playBeep(1100, .12, 'gold');
 
       this.hud.showTip(
         'Shield मिला—अगली टक्कर से सुरक्षा'
@@ -195,7 +200,7 @@ export class ExplorerGame {
 
     this.challenges.onDamage = () => {
 
-      this.audio.playBeep(140, .12);
+      this.audio.playBeep(140, .12, 'warning');
 
       this.hud?.showTip(
         'मलबे से टक्कर! थोड़ी दूरी बनाकर उड़ें।'
@@ -203,13 +208,38 @@ export class ExplorerGame {
     };
 
     this.challenges.onSignalPulse =
-      frequency => this.audio.playBeep(frequency, .045);
+      frequency => this.audio.playBeep(frequency, .045, 'click');
 
     // ==============================================
     // FLIGHT CONTROLS
     // ==============================================
 
     this.controls = new FlightControls({
+      student: this.progress.student,
+      onSettingsSave: persisted => {
+        const prefs = this.controls.settings;
+        this.audio.configure(prefs);
+        if (this.appliedCamera !== prefs.camera) {
+          this.setCockpitMode(prefs.camera === 'cockpit');
+        }
+        if (this.appliedCamera !== prefs.camera || this.appliedDistance !== prefs.distance) {
+          this.flightCamera.configure();
+        }
+        this.appliedCamera = prefs.camera;
+        this.appliedDistance = prefs.distance;
+        this.flightView.configure(persisted);
+      },
+      onSample: (key, prefs) => this.audio.sample(key, prefs),
+      onTest: active => {
+        if (active) {
+          this.audio.configure(this.controls.settings);
+          this.practice = new FlightPractice(this);
+        } else {
+          this.practice?.dispose();
+          this.practice = null;
+          this.audio.configure(this.controls.prefs.current);
+        }
+      },
 
       onBoostChange:
         boosting => this.handleBoostChange(boosting),
@@ -326,12 +356,6 @@ export class ExplorerGame {
       onPauseClick:
         () => this.togglePause(),
 
-      onToggleSound:
-        enabled => this.audio.setMuted(!enabled),
-
-      onToggleQuality:
-        lvl => this.setQualityLevel(lvl),
-
       onOpenSettings:
         () => this.controls.openSettingsModal(),
     });
@@ -415,7 +439,21 @@ export class ExplorerGame {
 
     this.isFreeLooking = false;
 
-    this.#bindFreeLookEvents();
+    this.reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    this.flightCamera = new FlightCamera(this);
+    this.escape = new EmergencyEscape();
+    this.flightView = new FlightView(this);
+    this.appliedCamera = this.controls.settings.camera;
+    this.appliedDistance = this.controls.settings.distance;
+    this.audio.configure(this.controls.settings);
+    const click = event => {
+      if (event.target.closest('button, [data-control="speed"], [data-control="brake"]')) {
+        this.audio.playBeep(540, .045, 'click');
+      }
+    };
+    for (const root of [this.hud.root, this.controls.root]) {
+      root.addEventListener('pointerdown', click, {signal: this.controls.abort.signal});
+    }
 
     // ==============================================
     // DASHBOARD OVERLAY SECURITY
@@ -647,126 +685,6 @@ export class ExplorerGame {
   }
 
   // ================================================
-  // FREE LOOK TOUCH CAMERA
-  // ================================================
-
-  #bindFreeLookEvents() {
-
-    this.freeLookPointerId = null;
-    this.freeLookPrevX = 0;
-    this.freeLookPrevY = 0;
-
-    const onPointerDown = e => {
-
-      if (
-        this.state !== GAME_STATE.FLYING
-      ) return;
-
-      if (
-        this.freeLookPointerId !== null
-      ) return;
-
-      if (e.target && e.target.closest) {
-
-        if (
-          e.target.closest(
-            '.pjmc-joystick-zone, ' +
-            '.pjmc-actions-zone, ' +
-            '.pjmc-hud-pause-btn, ' +
-            '.pjmc-modal, ' +
-            '.pjmc-controls-root button, ' +
-            '.pjmc-lever-zone, ' +
-            '.pjmc-skip-intro-btn, ' +
-            '.challenge-panel'
-          )
-        ) return;
-      }
-
-      this.freeLookPointerId = e.pointerId;
-
-      this.freeLookPrevX = e.clientX;
-
-      this.freeLookPrevY = e.clientY;
-
-      this.isFreeLooking = true;
-    };
-
-    const onPointerMove = e => {
-
-      if (
-        !this.isFreeLooking ||
-        e.pointerId !== this.freeLookPointerId
-      ) return;
-
-      const dx =
-        e.clientX - this.freeLookPrevX;
-
-      const dy =
-        e.clientY - this.freeLookPrevY;
-
-      this.freeLookPrevX = e.clientX;
-      this.freeLookPrevY = e.clientY;
-
-      const sens = 0.0055;
-
-      this.targetFreeLookYaw += dx * sens;
-
-      this.targetFreeLookPitch = Math.max(
-        -1.25,
-        Math.min(
-          1.25,
-          this.targetFreeLookPitch + dy * sens
-        )
-      );
-    };
-
-    const onPointerUp = e => {
-
-      if (
-        e &&
-        this.freeLookPointerId !== null &&
-        e.pointerId !== this.freeLookPointerId
-      ) return;
-
-      this.freeLookPointerId = null;
-      this.isFreeLooking = false;
-
-      this.targetFreeLookYaw = 0;
-      this.targetFreeLookPitch = 0;
-    };
-
-    this.freeLookHandlers = {
-      onPointerDown,
-      onPointerMove,
-      onPointerUp,
-    };
-
-    window.addEventListener(
-      'pointerdown',
-      onPointerDown,
-      { passive: true }
-    );
-
-    window.addEventListener(
-      'pointermove',
-      onPointerMove,
-      { passive: true }
-    );
-
-    window.addEventListener(
-      'pointerup',
-      onPointerUp,
-      { passive: true }
-    );
-
-    window.addEventListener(
-      'pointercancel',
-      onPointerUp,
-      { passive: true }
-    );
-  }
-
-  // ================================================
   // OPEN MISSION MENU
   // ================================================
 
@@ -847,6 +765,8 @@ export class ExplorerGame {
     this.hud.hidePauseModal();
 
     this.solarHeat = 0;
+    this.escape?.reset();
+    this.flightView?.reset();
 
     this.drone.reset();
 
@@ -891,6 +811,7 @@ export class ExplorerGame {
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       this.seenLaunch = true;
       this.state = GAME_STATE.LAUNCHING;
+      this.audio.setLaunching?.(true);
       this.controls.hide();
       this.hud.hide();
       this.setCockpitMode(false);
@@ -948,6 +869,8 @@ export class ExplorerGame {
 
   startSpaceFlight(startPos, startRot, departure = null) {
     this.state = GAME_STATE.FLYING;
+    this.audio.setLaunching?.(false);
+    this.flightCamera?.reset(!!departure);
     this.camera.near = .12;
     this.camera.updateProjectionMatrix();
     if (!departure) {
@@ -1064,7 +987,7 @@ export class ExplorerGame {
       this.challenges.view()
     );
 
-    this.setCockpitMode(false);
+    this.setCockpitMode(this.controls.settings?.camera === 'cockpit');
     if (departure) {
       this.updateHUDAndNav(0, this.meteors, this.getSolarExposure());
       if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -1094,6 +1017,8 @@ export class ExplorerGame {
     ) return;
 
     this.solarHeat = 0;
+    this.escape?.reset();
+    this.flightView?.reset();
 
     if (this.activeMission?.kind) {
 
@@ -1264,7 +1189,8 @@ export class ExplorerGame {
 
     this.isFreeLooking = false;
 
-    this.freeLookPointerId = null;
+    this.flightCamera?.cancel();
+    this.flightView?.suspend();
 
     this.hud.showPauseModal();
 
@@ -1322,7 +1248,7 @@ export class ExplorerGame {
       this.controls.settingsModal.style.display === 'flex'
     ) {
 
-      this.controls.closeSettingsModal();
+      this.controls.centre.back();
 
       return;
     }
@@ -1393,7 +1319,7 @@ export class ExplorerGame {
       this.controls.settingsModal.style.display === 'flex'
     ) {
 
-      this.controls.closeSettingsModal();
+      this.controls.centre.back();
 
       return true;
     }
@@ -2272,7 +2198,8 @@ export class ExplorerGame {
 
     this.isFreeLooking = false;
 
-    this.freeLookPointerId = null;
+    this.flightCamera?.cancel();
+    this.flightView?.suspend();
 
     this.freeLookYaw = 0.0;
 
@@ -2461,30 +2388,18 @@ export class ExplorerGame {
 
   setCockpitMode(isCockpit) {
 
+    this.flightCamera?.cancel();
+    if (this.isCockpit && !isCockpit && this.flightCamera) {
+      this.camCurrentPos.copy(this.rocket.position).add(
+        this.chaseOffset().setLength(this.flightCamera.distance).applyQuaternion(this.rocket.quaternion)
+      );
+      this.rocket.getUpVector(this.camUp);
+    }
     this.isCockpit = isCockpit;
 
     this.hud.setCockpitMode(isCockpit);
 
     this.rocket.setVisible(!isCockpit);
-  }
-
-  // ================================================
-  // GRAPHICS QUALITY
-  // ================================================
-
-  setQualityLevel(level) {
-
-    const dpr =
-      level === 'LOW'
-        ? 1.0
-        : level === 'MED'
-          ? 1.5
-          : Math.min(
-              window.devicePixelRatio,
-              2.0
-            );
-
-    this.renderer.setPixelRatio(dpr);
   }
 
   // ================================================
@@ -2701,6 +2616,8 @@ export class ExplorerGame {
         );
 
       this.solarHeat = thermal.heat;
+      this.escape?.update(this, dt, exposure, thermal.heat);
+      if (this.escape?.active) thermal.damage = 0;
 
       hull.damageTaken += Math.min(
         hull.health,
@@ -2727,7 +2644,7 @@ export class ExplorerGame {
         );
 
         const reason =
-          'सूरज की गर्मी से hull क्षतिग्रस्त हुआ। सुरक्षित दूरी पर लौटें।';
+          flightText('failed');
 
         if (this.activeMission?.kind) {
 
@@ -2944,6 +2861,8 @@ export class ExplorerGame {
 
       if (
         this.meteors.impactTime > 0 &&
+        !this.controls.settings?.battery &&
+        this.controls.settings?.shake &&
         !window.matchMedia?.(
           '(prefers-reduced-motion: reduce)'
         ).matches
@@ -2953,7 +2872,7 @@ export class ExplorerGame {
 
           Math.sin(
             this.meteors.impactTime * 60
-          ) * .025;
+          ) * .025 * this.controls.settings.shake / 35;
       }
 
       this.updateHUDAndNav(
@@ -2990,8 +2909,9 @@ export class ExplorerGame {
 
   updateFlightPhysics(dt) {
 
-    const input =
-      this.controls.getInput();
+    const input = this.escape?.active
+      ? this.escape.steer(this, dt)
+      : this.controls.getInput();
 
     const previousPosition =
       this.rocket.position.clone();
@@ -3384,6 +3304,7 @@ export class ExplorerGame {
       this.controls.show();
     }
 
+    this.warpPoints.visible = this.controls.settings.motion && !this.controls.settings.battery;
     this.updateWarpParticles(dt);
 
     // ==============================================
@@ -3446,7 +3367,7 @@ export class ExplorerGame {
         // SUN COLLISION AND CORONA
         // ==========================================
 
-        if (id === 'sun') {
+        if (id === 'sun' || this.escape?.active) {
 
           const outward =
             this.tempV3.copy(
@@ -3747,8 +3668,8 @@ export class ExplorerGame {
         this.chaseOffset()
           .applyQuaternion(qFree);
 
+      this.flightCamera.offset(baseLocalOffset, dt);
       const worldOffset =
-
         baseLocalOffset.applyQuaternion(
           this.rocket.quaternion
         );
@@ -3759,7 +3680,7 @@ export class ExplorerGame {
 
       const posLerpSpeed =
 
-        this.isFreeLooking ? 18.0 : 7.5;
+        this.isFreeLooking ? 18.0 : 12 - .09 * this.controls.settings.smooth;
 
       // Carry the dolly velocity into follow mode, then let damping take
       // over. A stationary follow camera would make the ship lurch forward.
@@ -3818,9 +3739,11 @@ export class ExplorerGame {
         this.camUp
       );
 
-      this.camera.lookAt(
-        this.camLookTarget
-      );
+      this.flightCamera.frame(this, this.camLookTarget, dt);
+      if (!this.reduceMotion?.matches && !this.controls.settings.battery && this.controls.settings.shake && this.enginePower > .1) {
+        const angle = this.controls.settings.shake * .00004 * this.enginePower;
+        this.camera.rotateX(Math.sin(performance.now() * .048) * angle);
+      }
     }
   }
 
@@ -3950,7 +3873,10 @@ export class ExplorerGame {
             wpPos
           );
 
+    this.flightView?.update(dt, exposure, planetPos, hasActiveWp ? wpPos : null);
+
     if (
+      this.controls.settings?.navigation === false ||
       !hasActiveWp ||
       isFree
     ) {
@@ -4075,40 +4001,9 @@ export class ExplorerGame {
       this.onVisibilityChange
     );
 
-    if (this.freeLookHandlers) {
-
-      const {
-
-        onPointerDown,
-
-        onPointerMove,
-
-        onPointerUp
-
-      } = this.freeLookHandlers;
-
-      window.removeEventListener(
-        'pointerdown',
-        onPointerDown
-      );
-
-      window.removeEventListener(
-        'pointermove',
-        onPointerMove
-      );
-
-      window.removeEventListener(
-        'pointerup',
-        onPointerUp
-      );
-
-      window.removeEventListener(
-        'pointercancel',
-        onPointerUp
-      );
-
-      this.freeLookHandlers = null;
-    }
+    this.controls.closeSettingsModal();
+    this.flightCamera.destroy();
+    this.flightView.dispose();
 
     if (
       this.state !== GAME_STATE.INACTIVE

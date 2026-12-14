@@ -42,6 +42,8 @@ import './styles.css';
 import './appearance.css';
 import './explorer/MissionTheme.css';
 import './branding.css';
+import './explorer/FlightCentre.css';
+import { FlightGraphics } from './explorer/FlightGraphics.js';
 import { SpaceExhibits } from './ui/SpaceExhibits.js';
 
 // ==================================================
@@ -709,9 +711,8 @@ async function init() {
 
   setStatus('IGNITING STARFIELD…');
 
-  scene.add(
-    createStarfield(textures)
-  );
+  const starfield = createStarfield(textures);
+  scene.add(starfield);
 
   const constellation =
     createConstellationText({
@@ -1991,14 +1992,24 @@ async function init() {
   // RENDER LOOP
   // ================================================
 
-  function animate() {
+  const flightGraphics = new FlightGraphics(renderer, composer, planetTextureManager, starfield, sun, adaptiveQuality);
 
+  function animate() {
+    if (flightGraphics.skipFrame(explorerGame, performance.now())) return;
     timer.update();
 
     if (explorerGame?.scienceSession) return;
     const elapsed = timer.getDelta();
     const dt = Math.min(elapsed, 0.1);
-    if (!document.hidden && elapsed < 1) adaptiveQuality.update(elapsed);
+    if (explorerGame?.practice) {
+      explorerGame.practice.render(dt);
+      return;
+    }
+    if (!document.hidden && elapsed < 1 && (!explorerModeActive ||
+        (explorerGame?.controls.settings.graphics === 'auto' &&
+         !explorerGame.controls.settings.battery && explorerGame.controls.settings.fps === 60))) {
+      adaptiveQuality.update(elapsed);
+    }
 
     // ==============================================
     // MARS SURFACE MODE
@@ -2093,6 +2104,7 @@ async function init() {
     ) {
 
       explorerGame.update(dt);
+      if (explorerGame.state !== 'FLYING') explorerGame.flightView.suspend();
 
     } else {
 

@@ -1,5 +1,12 @@
 // Shared, decorative vectors. Interactive elements supply their own localized names.
 const shapes = {
+  undo: '<path d="M9 4 3 10l6 6m-6-6h11a7 7 0 0 1 7 7v2"/>',
+  controls: '<path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>',
+  lens: '<path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/>',
+  sun: '<circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11 11L19 19M5 19l1.4-1.4m11-11L19 5"/>',
+  sound: '<path d="M3 9h4l6-5v16l-6-5H3zM16 9q3 3 0 6m3-9q6 6 0 12"/>',
+  layers: '<path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/>',
+  display: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4 0v-4"/>',
   back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
   next: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
   previous: '<path d="m15 5-7 7 7 7"/>',

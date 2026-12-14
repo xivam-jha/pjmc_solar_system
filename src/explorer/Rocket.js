@@ -26,6 +26,7 @@ const FLAME_VERTEX = /* glsl */ `
 const FLAME_FRAGMENT = /* glsl */ `
   #include <logdepthbuf_pars_fragment>
   uniform float uTime;
+  uniform bool uSimple;
   uniform float uPower;
   uniform float uThrottle;
   uniform float uBoost;
@@ -54,6 +55,10 @@ const FLAME_FRAGMENT = /* glsl */ `
 
     // High-frequency plasma turbulence
     float speed = 36.0 + boost * 28.0;
+    if (uSimple) {
+      gl_FragColor = vec4(uTint, totalPwr * (1.0 - y / effectiveMaxLen));
+      return;
+    }
     float wave1 = sin(vUv.x * 24.0 + uTime * speed) * 0.08;
     float wave2 = cos(vUv.x * 48.0 - uTime * (speed * 1.3)) * 0.05;
     float turbulence = (wave1 + wave2) * (1.0 - y * 0.45);
@@ -309,7 +314,7 @@ export class Rocket {
       for(const side of [-1,1]) add('PJMC side marking '+side,createCleanBrandGeometry(profile,side),decalMat);
     }
     this.flameMaterial = new THREE.ShaderMaterial({
-      uniforms:{uTint:{value:new THREE.Color(0x40dce8)},uTime:{value:0},uPower:{value:0},uThrottle:{value:0},uBoost:{value:0}},
+      uniforms:{uSimple:{value:false},uTint:{value:new THREE.Color(0x40dce8)},uTime:{value:0},uPower:{value:0},uThrottle:{value:0},uBoost:{value:0}},
       vertexShader:FLAME_VERTEX,fragmentShader:FLAME_FRAGMENT,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,
     });
     const flameGeo=new THREE.ConeGeometry(.34,2.4,16,1,true);flameGeo.rotateX(-Math.PI/2);flameGeo.translate(0,0,-1.2);

@@ -8,7 +8,8 @@
 export class AudioSystem {
   constructor() {
     this.ctx = null;
-    this.muted = localStorage.getItem('pjmc_muted') === 'true';
+    this.muted = false;
+    this.prefs = {};
     this.engineGain = null;
     this.engineFilter = null;
     this.engineOsc = null;
@@ -27,6 +28,14 @@ export class AudioSystem {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       if (AudioCtx) {
         this.ctx = new AudioCtx();
+        this.master = this.ctx.createGain();
+        this.master.connect(this.ctx.destination);
+        this.channels = {};
+        for (const key of ['engine','launch','music','gold','warning','click']) {
+          this.channels[key] = this.ctx.createGain();
+          this.channels[key].connect(this.master);
+        }
+        this.configure(this.prefs);
       }
     }
     if (this.ctx && this.ctx.state === 'suspended') {
@@ -38,21 +47,63 @@ export class AudioSystem {
     return this.muted;
   }
 
-  setMuted(muted) {
-    this.muted = !!muted;
-    localStorage.setItem('pjmc_muted', this.muted ? 'true' : 'false');
-    if (this.muted) {
-      if (this.engineGain && this.ctx) this.engineGain.gain.setValueAtTime(0, this.ctx.currentTime);
+  configure(prefs) {
+    this.prefs = prefs;
+    this.muted = prefs.sound === false;
+    if (!this.ctx) return;
+    this.master.gain.value = this.muted ? 0 : (prefs.master ?? 100) / 100;
+    for (const [key, bus] of Object.entries(this.channels)) {
+      bus.gain.value = (prefs[key] ?? 100) / 100;
+    }
+    this.setLaunching(this.launching);
+  }
+
+  setLaunching(value) {
+    this.launching = value;
+    if (this.ctx) this.channels.engine.gain.setTargetAtTime(
+      (this.prefs[value ? 'launch' : 'engine'] ?? 100) / 100, this.ctx.currentTime, .04);
+  }
+
+  setMuted(muted) { this.configure({...this.prefs, sound: !muted}); }
+  toggleMute() { this.setMuted(!this.muted); return this.muted; }
+
+  sample(key, prefs) {
+    if (!prefs.sound || performance.now() < this.nextSample) return;
+    this.nextSample = performance.now() + 105;
+    this.ensureContext();
+    if (!this.ctx) return;
+    const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+    osc.frequency.value = {warning:880, engine:110, music:330, gold:659}[key] || 480;
+    gain.gain.value = .12 * prefs.master / 100 * (key === 'master' ? 1 : prefs[key] / 100);
+    gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + .11);
+    osc.connect(gain).connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + .12);
+  }
+
+  ambient(active) {
+    const play = active && !this.muted && this.prefs.music > 0;
+    if (play && !this.pad && this.ctx) {
+      this.pad = [146.83,220,293.9,369.99].map(frequency => {
+        const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+        osc.frequency.value = frequency;
+        gain.gain.value = 0;
+        gain.gain.setTargetAtTime(.023, this.ctx.currentTime, .6);
+        osc.connect(gain).connect(this.channels.music);
+        osc.start();
+        return {osc,gain};
+      });
+    } else if (!play && this.pad) {
+      for (const {osc,gain} of this.pad) {
+        gain.gain.setTargetAtTime(0, this.ctx.currentTime, .02);
+        osc.stop(this.ctx.currentTime + .12);
+      }
+      this.pad = null;
     }
   }
 
-  toggleMute() {
-    this.setMuted(!this.muted);
-    return this.muted;
-  }
-
   /** Countdown beep */
-  playBeep(freq = 880, duration = 0.15) {
+  playBeep(freq = 880, duration = 0.15, channel = 'launch') {
     if (this.muted) return;
     this.ensureContext();
     if (!this.ctx) return;
@@ -67,7 +118,7 @@ export class AudioSystem {
     gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.channels[channel]);
 
     osc.start();
     osc.stop(this.ctx.currentTime + duration);
@@ -118,7 +169,7 @@ export class AudioSystem {
     this.engineNoise.connect(this.engineFilter);
     this.engineFilter.connect(this.engineGain);
     oscGain.connect(this.engineGain);
-    this.engineGain.connect(this.ctx.destination);
+    this.engineGain.connect(this.channels.engine);
 
     this.engineNoise.start();
     this.engineOsc.start();
@@ -185,7 +236,7 @@ export class AudioSystem {
     gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.35);
 
     osc.connect(gain);
-    gain.connect(this.ctx.destination);
+    gain.connect(this.channels.engine);
     osc.start();
     osc.stop(this.ctx.currentTime + 0.35);
   }
@@ -209,7 +260,7 @@ export class AudioSystem {
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + idx * 0.06 + 0.45);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.channels.gold);
 
       osc.start(this.ctx.currentTime + idx * 0.06);
       osc.stop(this.ctx.currentTime + idx * 0.06 + 0.5);
@@ -235,7 +286,7 @@ export class AudioSystem {
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + idx * 0.09 + 1.2);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.channels.gold);
 
       osc.start(this.ctx.currentTime + idx * 0.09);
       osc.stop(this.ctx.currentTime + idx * 0.09 + 1.3);
@@ -270,6 +321,7 @@ export class AudioSystem {
 
   /** Cleanup audio context */
   dispose() {
+    this.ambient(false);
     this.stopEngine();
     if (this.ctx && this.ctx.state !== 'closed') {
       try {
