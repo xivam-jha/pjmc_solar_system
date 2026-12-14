@@ -48,7 +48,8 @@ try {
         const control = get(selector);
         const r = control.getBoundingClientRect();
         check(r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
-          r.height >= 40 && control.scrollWidth <= control.clientWidth + 1, 'Clipped ' + selector);
+          r.height >= 40 && control.scrollWidth <= control.clientWidth + 1,
+          'Clipped ' + [selector, document.documentElement.lang, control.clientWidth, control.scrollWidth, r.height].join(' '));
         check(control.contains(document.elementFromPoint(r.left + r.width/2, r.top + r.height/2)),
           'Covered ' + selector);
       }
