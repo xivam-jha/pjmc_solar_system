@@ -95,5 +95,5 @@ test('Space Passport, certificates, launch controls and 3D preview on mobile and
     ['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']));
 
 test('Live IST and simulation controls stay usable in all languages and themes', { timeout: 60000 }, t =>
-  checkBrowser(t, 'dashboardTime.js', [[320,568],[375,690],[568,320],[844,390],[1280,900]],
+  checkBrowser(t, 'dashboardTime.js', [[320,568],[375,690],[568,320],[641,360],[844,390],[1280,900]],
     ['--disable-gpu']));

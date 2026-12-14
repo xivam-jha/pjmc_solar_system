@@ -2392,7 +2392,7 @@ body {
   .hud .time-bar { max-width: 840px; grid-template-columns: 1.1fr 1fr; }
   .hud .time-actions { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.2fr); gap: 6px; }
 }
-@media (min-width: 568px) and (max-width: 640px) {
+@media (min-width: 568px) and (max-width: 680px) {
   /* Reserve at least the same room for dates as on a 320px portrait phone. */
   .hud .time-bar { grid-template-columns: minmax(292px, 1.2fr) minmax(0, 1fr); padding-inline: 7px; gap: 8px; }
   .hud .time-actions { grid-template-columns: 44px minmax(82px, 1fr) minmax(0, 1.2fr); }
