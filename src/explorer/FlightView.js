@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { bodyName, language } from '../science/language.js';
 import { cameraRange } from './FlightCamera.js';
 import { FlightTrail } from './FlightTrail.js';
-import { heatLevel } from './EmergencyEscape.js';
+import { heatLevel } from './SolarHeat.js';
 import { t } from './FlightText.js';
 import { icon } from './MissionIcons.js';
 
@@ -68,6 +68,7 @@ export class FlightView {
 
   reset() {
     this.peak = this.level = this.nextAlarm = this.factTime = this.frames = 0;
+    this.shield = 100;
     this.glow = null;
     this.configure();
     this.trail.reset();
@@ -153,7 +154,9 @@ export class FlightView {
     const level = heatLevel(heat);
     const cooling = exposure <= 0;
     const alarm = level > 0 && !cooling;
-    const visible = alarm || g.escape.active || (p.showHeat && heat > 0);
+    const visible = alarm || (p.showHeat && heat > 0);
+    // The shield meter recovers during cooling and never affects steering or damage.
+    this.shield = Math.min(100 - heat, this.shield + (cooling ? dt * 22 : 0));
     this.alert.hidden = !visible;
     this.g.hud.root.classList.toggle('solar-active', visible);
     const glow = p.effects && !p.battery ? Math.max(0, (heat - 45) / 55) : 0;
@@ -175,7 +178,7 @@ export class FlightView {
       }
     }
     this.level = alarm ? level : 0;
-    if (cooling && heat > 0 && p.facts && !g.controls.prefs.learned && !g.escape.active && this.peak >= 25) {
+    if (cooling && heat > 0 && p.facts && !g.controls.prefs.learned && this.peak >= 25) {
       this.factTime = 7;
       g.controls.prefs.learned = true;
       g.controls.prefs.persist();
@@ -186,10 +189,7 @@ export class FlightView {
     this.fact.hidden = visible || this.factTime <= 0 || !p.facts;
     if (!visible) return;
     this.alert.dataset.level = cooling ? '0' : String(Math.max(1, level));
-    setText(
-      this.head,
-      t(g.escape.active ? 'escaping' : cooling ? 'cooling' : level ? 'warning' + level : 'sun'),
-    );
+    setText(this.head, t(cooling ? 'cooling' : level ? 'warning' + level : 'sun'));
     this.meters.hidden = this.altitude.hidden = !p.showHeat && level < 3;
     const center = g.sun.getWorldPosition(this.center);
     const radius = g.sun.radiusWorld;
@@ -197,7 +197,7 @@ export class FlightView {
       (Math.max(0, g.rocket.position.distanceTo(center) / radius - 1) * g.sun.data.diameterKm) / 2;
     setText(
       this.meters,
-      t('heat') + ' ' + Math.floor(heat) + '%  ·  ' + t('shield') + ' ' + Math.ceil(g.escape.shield) + '%',
+      t('heat') + ' ' + Math.floor(heat) + '%  ·  ' + t('shield') + ' ' + Math.ceil(this.shield) + '%',
     );
     setText(this.altitude, t('surface') + ' ≈ ' + Math.round(altitude).toLocaleString('en-IN') + ' km');
     this.arrow.hidden = cooling;

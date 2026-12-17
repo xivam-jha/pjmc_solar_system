@@ -5,6 +5,10 @@ export function solarExposure(altitude, radius) {
   return Math.max(0, Math.min(1, 1 - altitude / Math.min(4, radius * .22)));
 }
 
+export function heatLevel(heat) {
+  return heat >= 100 ? 4 : heat >= 80 ? 3 : heat >= 50 ? 2 : heat >= 25 ? 1 : 0;
+}
+
 export function advanceHeat(heat, exposure, dt) {
   if (exposure <= 0) return { heat: Math.max(0, heat - 27 * dt), damage: 0 };
   // Heat rises more sharply near the visible surface than at the edge.

@@ -5,8 +5,7 @@ import { FlightPreferences, normalize, arrange, profiles } from '../src/explorer
 import { FlightCamera, cameraRange } from '../src/explorer/FlightCamera.js';
 import { FlightTrail } from '../src/explorer/FlightTrail.js';
 import { FlightControls } from '../src/explorer/FlightControls.js';
-import { EmergencyEscape, heatLevel, escapeDirection } from '../src/explorer/EmergencyEscape.js';
-import { advanceHeat, solarExposure } from '../src/explorer/SolarHeat.js';
+import { advanceHeat, heatLevel, solarExposure } from '../src/explorer/SolarHeat.js';
 import { ExplorerGame } from '../src/explorer/ExplorerGame.js';
 
 test('settings migrate locally and isolate pilots, guest, custom profile and progress', () => {
@@ -37,14 +36,12 @@ test('a malformed save cannot hide core controls or change physics', () => {
     opacity: -10,
     zoomSpeed: NaN,
     maxCruiseSpeed: 400,
-    escape: 0,
     layouts: { portrait: { stick: { x: -2, y: 2, scale: 20, hidden: true } } },
   });
   assert.equal(prefs.input, 'buttons');
   assert.equal(prefs.opacity, 30);
   assert.equal(prefs.master, 100);
   assert.equal(prefs.zoomSpeed, 50);
-  assert.equal(prefs.escape, true);
   assert.equal(prefs.maxCruiseSpeed, undefined);
   assert.deepEqual(prefs.layouts.portrait.stick, { x: 0, y: 1, scale: 1.4 });
 });
@@ -176,49 +173,45 @@ test('pinch moves the actual chase camera to a finite system view without moving
 test('solar warning bands and manual flight respect the damage threshold', () => {
   assert.deepEqual([0, 24, 25, 49, 50, 79, 80, 99, 100].map(heatLevel), [0, 0, 1, 1, 2, 2, 3, 3, 4]);
   assert.equal(solarExposure(27 - 17.86, 17.86), 0);
-  const g = fixture(),
-    escape = new EmergencyEscape();
-  g.controls.settings.escape = false;
-  escape.update(g, 1, 1, 100);
-  assert.equal(escape.active, false);
+  assert.equal(advanceHeat(80, 1, 0.1).damage, 0);
   assert.ok(advanceHeat(100, 1, 0.1).damage > 0);
 });
 
-test('assisted escape turns toward open space at the same speed limit and releases after cooling', () => {
-  const g = fixture(),
-    escape = new EmergencyEscape();
-  g.rocket.position.set(18.4, 0, 0);
-  g.rocket.rotateY(-Math.PI / 2);
-  const obstacle = new THREE.Object3D();
-  obstacle.position.set(23, 0, 0);
-  g.planetRegistry.set('mercury', { surfaceMesh: obstacle, body: { radiusWorld: 1 } });
-  const safe = escapeDirection(g, new THREE.Vector3(1, 0, 0));
-  assert.ok(safe.x > 0 && safe.x < 1);
-  let heat = 100,
-    exposure = 1;
-  const step = 1 / 60;
-  escape.update(g, step, exposure, heat);
-  assert.equal(escape.active, true);
-  assert.equal(escape.shield, 0);
-  for (let i = 0; i < 500 && escape.active; i++) {
-    const pos = g.rocket.position.clone(),
-      q = g.rocket.quaternion.clone();
-    const input = escape.steer(g, step);
-    assert.ok(q.angleTo(g.rocket.quaternion) <= step * g.maxTurnRate + 1e-6);
-    assert.ok(g.rocket.position.equals(pos));
-    if (!input.brake)
-      g.rocket.position.addScaledVector(
-        g.rocket.getForwardVector(new THREE.Vector3()),
-        12 * step * input.thrust,
-      );
-    assert.ok(g.rocket.position.distanceTo(obstacle.position) > 1.35);
-    exposure = g.getSolarExposure();
-    heat = advanceHeat(heat, exposure, step).heat;
-    escape.update(g, step, exposure, heat);
+test('old automatic escape preferences are ignored for both active and custom controls', () => {
+  const old = { escape: true, horizontal: 73 };
+  const storage = { getItem: () => JSON.stringify({ current: old, custom: old }) };
+  const prefs = new FlightPreferences(null, storage);
+  for (const saved of [prefs.current, prefs.custom]) {
+    assert.equal('escape' in saved, false);
+    assert.equal(saved.horizontal, 73);
   }
-  assert.equal(escape.active, false);
-  assert.ok(heat <= 65 && escape.shield > 0);
-  assert.equal(g.getSolarExposure(), 0);
+});
+
+test('solar exposure damages the active hull at full heat and stops on retreat', () => {
+  for (const challenge of [false, true]) {
+    const g = fixture();
+    const hull = { health: 100, damageTaken: 0, update() {}, view() {} };
+    Object.assign(g, {
+      activeMission: challenge ? { kind: 'rescue' } : { id: 'free_flight' },
+      solarHeat: 100,
+      challenges: challenge ? hull : null,
+      meteors: challenge ? null : hull,
+      missions: { update() {}, getMissionProgress: () => ({ total: 0 }) },
+      hud: { updateMeteorHUD() {}, updateChallengeHUD() {} },
+      updateFlightPhysics() {}, updateCamera() {}, updateHUDAndNav() {},
+    });
+    g.controls.getInput = () => ({});
+    g.rocket.position.set(18.4, 0, 0);
+    g.update(0.1);
+    assert.ok(hull.health < 100);
+    assert.ok(Math.abs(hull.damageTaken + hull.health - 100) < 1e-8);
+    const damaged = hull.health;
+    g.rocket.position.set(30, 0, 0);
+    g.update(0.1);
+    assert.equal(hull.health, damaged);
+    assert.ok(g.solarHeat < 100);
+    g.flightCamera.destroy();
+  }
 });
 
 test('the zoom trail is bounded and breaks at a checkpoint retry', () => {

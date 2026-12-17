@@ -40,7 +40,7 @@ const sections = {
     'trail',
     'marker',
   ],
-  safety: ['escape', 'alarms', 'effects', 'showHeat', 'facts'],
+  safety: ['alarms', 'effects', 'showHeat', 'facts'],
   audio: ['sound', 'master', 'engine', 'launch', 'music', 'gold', 'warning', 'click', 'vibration'],
   visual: ['graphics', 'fps', 'texture', 'fire', 'stars', 'plasma', 'motion', 'battery', 'showFPS'],
   display: [
@@ -168,7 +168,6 @@ export class ControlCentre {
     this.draft[key] = value;
     this.profile = 'custom';
     this.profileSelect.value = 'custom';
-    if (this.note) this.note.hidden = this.draft.escape;
     if (key === 'camera') this.render();
     if (this.c.testing) return;
     if (
@@ -228,7 +227,6 @@ export class ControlCentre {
 
   render() {
     this.ask = false;
-    this.note = null;
     const sheet = node('div', 'fc-sheet');
     const head = node('header', '');
     const brand = node('div', '');
@@ -277,11 +275,6 @@ export class ControlCentre {
       )
         continue;
       group.append(this.field(key));
-      if (key === 'escape') {
-        this.note = node('p', 'fc-note', t('manual'));
-        this.note.hidden = this.draft.escape;
-        group.append(this.note);
-      }
     }
     body.append(group);
     if (this.tab === 'controls') body.append(node('p', '', t('keys')));
