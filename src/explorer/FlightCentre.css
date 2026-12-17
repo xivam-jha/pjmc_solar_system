@@ -144,9 +144,6 @@ html .pjmc-controls-root [data-control][hidden] {
   color: var(--muted);
   margin: 12px 4px;
 }
-.fc-body p.fc-note {
-  color: var(--action);
-}
 .fc-sheet .fc-profile,
 .fc-sheet .fc-row {
   justify-content: space-between;

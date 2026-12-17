@@ -21,7 +21,6 @@ export const defaults = {
   shake: 35,
   trail: true,
   marker: true,
-  escape: true,
   alarms: true,
   effects: true,
   showHeat: true,

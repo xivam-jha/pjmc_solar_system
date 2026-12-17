@@ -1,5 +1,4 @@
 import { FlightCamera } from './FlightCamera.js';
-import { EmergencyEscape } from './EmergencyEscape.js';
 import { FlightView } from './FlightView.js';
 import { FlightPractice } from './FlightPractice.js';
 import { t as flightText } from './FlightText.js';
@@ -441,7 +440,6 @@ export class ExplorerGame {
 
     this.reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     this.flightCamera = new FlightCamera(this);
-    this.escape = new EmergencyEscape();
     this.flightView = new FlightView(this);
     this.appliedCamera = this.controls.settings.camera;
     this.appliedDistance = this.controls.settings.distance;
@@ -765,7 +763,6 @@ export class ExplorerGame {
     this.hud.hidePauseModal();
 
     this.solarHeat = 0;
-    this.escape?.reset();
     this.flightView?.reset();
 
     this.drone.reset();
@@ -1017,7 +1014,6 @@ export class ExplorerGame {
     ) return;
 
     this.solarHeat = 0;
-    this.escape?.reset();
     this.flightView?.reset();
 
     if (this.activeMission?.kind) {
@@ -2616,8 +2612,6 @@ export class ExplorerGame {
         );
 
       this.solarHeat = thermal.heat;
-      this.escape?.update(this, dt, exposure, thermal.heat);
-      if (this.escape?.active) thermal.damage = 0;
 
       hull.damageTaken += Math.min(
         hull.health,
@@ -2909,9 +2903,7 @@ export class ExplorerGame {
 
   updateFlightPhysics(dt) {
 
-    const input = this.escape?.active
-      ? this.escape.steer(this, dt)
-      : this.controls.getInput();
+    const input = this.controls.getInput();
 
     const previousPosition =
       this.rocket.position.clone();
@@ -3367,7 +3359,7 @@ export class ExplorerGame {
         // SUN COLLISION AND CORONA
         // ==========================================
 
-        if (id === 'sun' || this.escape?.active) {
+        if (id === 'sun') {
 
           const outward =
             this.tempV3.copy(
